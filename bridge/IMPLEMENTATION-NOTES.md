@@ -1,6 +1,6 @@
 # Built-in VRChat bridge
 
-This bridge adapts the Baballonia receiver and VRCFaceTracking output. [runtime-sha256.json](runtime-sha256.json) pins the managed and native DLLs expected in `bridge/runtime/`. See the main README for how to obtain them. Original licenses and credits are included.
+This bridge adapts the Baballonia receiver and VRCFaceTracking output. [runtime-sha256.json](runtime-sha256.json) pins the managed and native DLLs in `bridge/runtime/`. Original licenses and credits are included.
 
 Local adaptations:
 
@@ -12,3 +12,5 @@ Local adaptations:
 - `--self-test` validates the native face encoder without starting ports. `--test-adapter` uses its own temporary loopback receiver, does not discover avatars or send to VRChat, and checks the actual OSC adapter and eye preservation.
 
 Build with `tools/build_bridge.ps1` and the .NET 10 SDK. Loopback tests cover the adapter and packet encoding. Avatar behavior also needs verification in VRChat.
+
+The vendored VRCFaceTracking Core and SDK assemblies were rebuilt from the same .NET 10 fork used by the embedded bridge. The rebuild disables debug symbols and Sentry build-time metadata that would record the original checkout path. The pinned files include the Windows x64 [Visual C++ runtime DLLs](https://learn.microsoft.com/visualstudio/releases/2022/redistribution).

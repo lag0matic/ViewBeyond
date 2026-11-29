@@ -24,7 +24,7 @@ On **Tracking**, clear **Eyes** for mouth-only use, select your mouth camera or 
 
 ## Connect to VRChat
 
-The example profile enables the built-in bridge. The bridge source uses .NET 10, including the ASP.NET Core runtime. To compile it, install the .NET 10 SDK and place the matching 13 dependencies in `bridge/runtime/`. Use the DLLs from `bridge/windows-x64/` in a known-good built-in-bridge runtime bundle, or request the pinned dependency set from the maintainer. Match each filename and checksum against [bridge/runtime-sha256.json](bridge/runtime-sha256.json). Standard NuGet restore alone cannot replace this pinned set.
+The example profile enables the built-in bridge. Install the .NET 10 SDK, which includes the ASP.NET Core runtime. The checkout already includes the 13 pinned bridge DLLs under `bridge/runtime/`. Their checksums are in [bridge/runtime-sha256.json](bridge/runtime-sha256.json).
 
 ```powershell
 .\tools\build_bridge.ps1
@@ -60,6 +60,6 @@ Prerecorded guidance is optional. Copy the compatible `data/app_audio/` WAV cach
 
 ## Source and credits
 
-The source snapshot covers the desktop runtime, its focused tests, the mouth trainer, and bridge source. It excludes built releases, capture and rendering experiments, personal models and settings, and runtime dependencies. Start with the [agent handoff](AGENTS.md) for code locations and offline verification.
+The checkout includes the desktop runtime, its focused tests, the mouth trainer, the bridge source, and the bridge's pinned DLLs. Built releases, capture and rendering experiments, and personal models and settings are excluded. Start with the [agent handoff](AGENTS.md) for code locations and offline verification.
 
 The mouth model and trainer come from Project Babble. The integrated bridge adapts Baballonia and VRCFaceTracking. See the [Babble license](third_party/baballonia_face/LICENSE.txt), [bridge notes](bridge/IMPLEMENTATION-NOTES.md), and the license and credit files in `bridge/`.
