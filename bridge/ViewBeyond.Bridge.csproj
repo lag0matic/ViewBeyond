@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App" /></ItemGroup>
+  <ItemGroup>
+    <Reference Include="runtime/*.dll" Exclude="runtime/fti_osc.dll;runtime/msvcp140.dll;runtime/vcruntime140.dll;runtime/vcruntime140_1.dll" />
+    <None Include="runtime/fti_osc.dll;runtime/msvcp140.dll;runtime/vcruntime140.dll;runtime/vcruntime140_1.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

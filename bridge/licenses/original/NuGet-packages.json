@@ -1,0 +1,1095 @@
+[
+  {
+    "package": "Avalonia/11.3.12",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia/",
+      "commit": "37fbd9655cc581ff5b1c6b1fb1be4e3118c889d0"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.Angle.Windows.Natives/2.1.25547.20250602",
+    "license": "LICENSE",
+    "projectUrl": "https://avaloniaui.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/angle/",
+      "commit": "cb8b4e1307a9d8f5ff56b8c5973bea4158ffead8"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.BuildServices/11.3.2",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia.BuildServices",
+      "commit": "777f975b0a0cecf0311273711d56697212c558c0"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.Controls.DataGrid/11.3.12",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia.Controls.DataGrid",
+      "commit": "6a64185d273b4bda776c6b28855483b36601377e"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.Controls.ItemsRepeater/11.1.5",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia/",
+      "commit": "899e255a05d541395342a7323158da3179f171ab"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.Desktop/11.3.12",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia/",
+      "commit": "37fbd9655cc581ff5b1c6b1fb1be4e3118c889d0"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.Fonts.Inter/11.3.12",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia/",
+      "commit": "37fbd9655cc581ff5b1c6b1fb1be4e3118c889d0"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.FreeDesktop/11.3.12",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia/",
+      "commit": "37fbd9655cc581ff5b1c6b1fb1be4e3118c889d0"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.Native/11.3.12",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia/",
+      "commit": "37fbd9655cc581ff5b1c6b1fb1be4e3118c889d0"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.Remote.Protocol/11.3.12",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia/",
+      "commit": "37fbd9655cc581ff5b1c6b1fb1be4e3118c889d0"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.Skia/11.3.12",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia/",
+      "commit": "37fbd9655cc581ff5b1c6b1fb1be4e3118c889d0"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.Themes.Fluent/11.3.12",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia/",
+      "commit": "37fbd9655cc581ff5b1c6b1fb1be4e3118c889d0"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.Win32/11.3.12",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia/",
+      "commit": "37fbd9655cc581ff5b1c6b1fb1be4e3118c889d0"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "Avalonia.X11/11.3.12",
+    "license": "MIT",
+    "projectUrl": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/AvaloniaUI/Avalonia/",
+      "commit": "37fbd9655cc581ff5b1c6b1fb1be4e3118c889d0"
+    },
+    "authors": "Avalonia Team"
+  },
+  {
+    "package": "AWSSDK.Core/4.0.3.16",
+    "license": "Apache-2.0",
+    "projectUrl": "https://github.com/aws/aws-sdk-net/",
+    "authors": "Amazon Web Services"
+  },
+  {
+    "package": "AWSSDK.S3/4.0.18.8",
+    "license": "Apache-2.0",
+    "projectUrl": "https://github.com/aws/aws-sdk-net/",
+    "authors": "Amazon Web Services"
+  },
+  {
+    "package": "CommunityToolkit.Mvvm/8.4.0",
+    "license": "MIT",
+    "projectUrl": "https://github.com/CommunityToolkit/dotnet",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/CommunityToolkit/dotnet",
+      "commit": "638b41dad30dffabb123a39aa38eabc7e3721371"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "DirectShowLib/1.0.0",
+    "projectUrl": "https://github.com/larrybeall/DirectShowLib",
+    "authors": "Larry Beall"
+  },
+  {
+    "package": "Gameloop.Vdf/0.6.2",
+    "license": "MIT",
+    "projectUrl": "https://github.com/shravan2x/Gameloop.Vdf",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/shravan2x/Gameloop.Vdf"
+    },
+    "authors": "Shravan Rajinikanth"
+  },
+  {
+    "package": "Google.Protobuf/3.27.1",
+    "license": "BSD-3-Clause",
+    "projectUrl": "https://github.com/protocolbuffers/protobuf",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/protocolbuffers/protobuf.git",
+      "commit": "3d9f7c430a5ae1385512908801492d4421c3cdb7"
+    },
+    "authors": "Google Inc."
+  },
+  {
+    "package": "HarfBuzzSharp/8.3.1.1",
+    "license": "MIT",
+    "projectUrl": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "repository": {
+      "type": "git",
+      "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+      "branch": "release/3.119.0",
+      "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "HarfBuzzSharp.NativeAssets.Linux/8.3.1.1",
+    "license": "MIT",
+    "projectUrl": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "repository": {
+      "type": "git",
+      "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+      "branch": "release/3.119.0",
+      "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "HarfBuzzSharp.NativeAssets.macOS/8.3.1.1",
+    "license": "MIT",
+    "projectUrl": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "repository": {
+      "type": "git",
+      "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+      "branch": "release/3.119.0",
+      "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "HarfBuzzSharp.NativeAssets.WebAssembly/8.3.1.1",
+    "license": "MIT",
+    "projectUrl": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "repository": {
+      "type": "git",
+      "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+      "branch": "release/3.119.0",
+      "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "HarfBuzzSharp.NativeAssets.Win32/8.3.1.1",
+    "license": "MIT",
+    "projectUrl": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "repository": {
+      "type": "git",
+      "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+      "branch": "release/3.119.0",
+      "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "MeaMod.DNS/1.0.70",
+    "license": "MIT",
+    "projectUrl": "https://github.com/meamod/MeaMod.DNS",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/meamod/MeaMod.DNS"
+    },
+    "authors": "MeaMod Group"
+  },
+  {
+    "package": "MicroCom.Runtime/0.11.0",
+    "license": "MIT",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/kekekeks/MicroCom"
+    },
+    "authors": "MicroCom.Runtime"
+  },
+  {
+    "package": "Microsoft.AI.DirectML/1.15.4",
+    "license": "LICENSE.txt",
+    "projectUrl": "https://aka.ms/DirectML",
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.Abstractions/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.Binder/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.CommandLine/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.EnvironmentVariables/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.FileExtensions/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.Json/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.UserSecrets/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.DependencyInjection/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.DependencyInjection.Abstractions/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Diagnostics/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Diagnostics.Abstractions/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.FileProviders.Abstractions/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.FileProviders.Physical/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.FileSystemGlobbing/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Hosting/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Hosting.Abstractions/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Http/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.Abstractions/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.Configuration/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.Console/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.Debug/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.EventLog/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.EventSource/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Options/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Options.ConfigurationExtensions/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.Extensions.Primitives/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.ML/4.0.3",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/ml",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/machinelearning",
+      "commit": "2b5e518f251c1ef15ea47f705fa251a3be661619"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.ML.CpuMath/4.0.3",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/ml",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/machinelearning",
+      "commit": "2b5e518f251c1ef15ea47f705fa251a3be661619"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.ML.DataView/4.0.3",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/ml",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/machinelearning",
+      "commit": "2b5e518f251c1ef15ea47f705fa251a3be661619"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.ML.OnnxRuntime.DirectML/1.24.3",
+    "license": "LICENSE",
+    "projectUrl": "https://github.com/Microsoft/onnxruntime",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/Microsoft/onnxruntime.git",
+      "commit": "3a728b75062256951b6e19ce718907cf1a1d4cf0"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.ML.OnnxRuntime.Managed/1.24.3",
+    "license": "LICENSE.txt",
+    "projectUrl": "https://github.com/Microsoft/onnxruntime",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/microsoft/onnxruntime",
+      "commit": "3a728b75062256951b6e19ce718907cf1a1d4cf0"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.ML.OnnxTransformer/4.0.3",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/ml",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/machinelearning",
+      "commit": "2b5e518f251c1ef15ea47f705fa251a3be661619"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Microsoft.NETCore.Platforms/1.1.0",
+    "projectUrl": "https://dot.net/",
+    "authors": "Microsoft"
+  },
+  {
+    "package": "NETStandard.Library/1.6.1",
+    "projectUrl": "https://dot.net/",
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Newtonsoft.Json/13.0.4",
+    "license": "MIT",
+    "projectUrl": "https://www.newtonsoft.com/json",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/JamesNK/Newtonsoft.Json",
+      "commit": "4e13299d4b0ec96bd4df9954ef646bd2d1b5bf2a"
+    },
+    "authors": "James Newton-King"
+  },
+  {
+    "package": "NuGet.Versioning/6.14.0",
+    "license": "Apache-2.0",
+    "projectUrl": "https://aka.ms/nugetprj",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/NuGet/NuGet.Client",
+      "commit": "0da03caba83448ee887f0f1846dd05e1f1705d45"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "OpenCvSharp4/4.13.0.20260308",
+    "license": "Apache-2.0",
+    "projectUrl": "https://github.com/shimat/opencvsharp",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/shimat/opencvsharp.git",
+      "branch": "refs/heads/main",
+      "commit": "58a9691df923dca32afe37e748075608375e707a"
+    },
+    "authors": "shimat"
+  },
+  {
+    "package": "OpenCvSharp4.runtime.win/4.13.0.20260302",
+    "license": "Apache-2.0",
+    "projectUrl": "https://github.com/shimat/opencvsharp",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/shimat/opencvsharp.git",
+      "commit": "4f661855e0bc5455eab5744ee8b05c7b2ed12af0"
+    },
+    "authors": "shimat"
+  },
+  {
+    "package": "OscCore/1.0.5",
+    "projectUrl": "http://tilde.love/",
+    "repository": {
+      "url": "https://github.com/tilde-love/osc-core"
+    },
+    "authors": "Phill Tew"
+  },
+  {
+    "package": "runtime.android-arm.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.android-arm64.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.android-x64.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.android-x86.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.linux-arm.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.linux-arm64.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.linux-bionic-arm64.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.linux-bionic-x64.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.linux-musl-arm.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.linux-musl-arm64.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.linux-musl-x64.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.linux-x64.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.maccatalyst-arm64.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.maccatalyst-x64.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.osx-arm64.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "runtime.osx-x64.runtime.native.System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Sentry/6.0.0",
+    "license": "MIT",
+    "projectUrl": "https://sentry.io/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/getsentry/sentry-dotnet",
+      "branch": "refs/heads/release/6.0.0",
+      "commit": "7fceb6d2a2546a480a7112680596c7215e2ed356"
+    },
+    "authors": "Sentry Team and Contributors"
+  },
+  {
+    "package": "SkiaSharp/3.119.2",
+    "license": "MIT",
+    "projectUrl": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "repository": {
+      "type": "git",
+      "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+      "branch": "release/3.119.2",
+      "commit": "2888c737ad016d584c74525e2d35db5097ea8576"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "SkiaSharp.NativeAssets.Linux/2.88.9",
+    "license": "MIT",
+    "projectUrl": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/mono/SkiaSharp",
+      "branch": "release/2.88.9",
+      "commit": "9699cdf046a989423a5e5eca68e7fd813486d81c"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "SkiaSharp.NativeAssets.macOS/3.119.2",
+    "license": "MIT",
+    "projectUrl": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "repository": {
+      "type": "git",
+      "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+      "branch": "release/3.119.2",
+      "commit": "2888c737ad016d584c74525e2d35db5097ea8576"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "SkiaSharp.NativeAssets.WebAssembly/2.88.9",
+    "license": "MIT",
+    "projectUrl": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/mono/SkiaSharp",
+      "branch": "release/2.88.9",
+      "commit": "9699cdf046a989423a5e5eca68e7fd813486d81c"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "SkiaSharp.NativeAssets.Win32/3.119.2",
+    "license": "MIT",
+    "projectUrl": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "repository": {
+      "type": "git",
+      "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+      "branch": "release/3.119.2",
+      "commit": "2888c737ad016d584c74525e2d35db5097ea8576"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "System.CodeDom/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "System.Diagnostics.EventLog/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "System.IO.Ports/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "System.Management/10.0.4",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/dotnet",
+      "commit": "80d3e14f5e08b4888f464e3cd0d0b2445b63ec46"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "System.Numerics.Tensors/9.0.0",
+    "license": "MIT",
+    "projectUrl": "https://dot.net/",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/dotnet/runtime",
+      "commit": "9d5a6a9aa463d6d10b0b0ba6d5982cc82f363dc3"
+    },
+    "authors": "Microsoft"
+  },
+  {
+    "package": "Tmds.DBus.Protocol/0.21.3",
+    "license": "MIT",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/tmds/Tmds.DBus.git",
+      "branch": "refs/heads/release/0.21",
+      "commit": "8cb04f66c330b64244e996ff68f685f27f7381a0"
+    },
+    "authors": "Tom Deseyn"
+  },
+  {
+    "package": "Velopack/0.0.1298",
+    "license": "MIT",
+    "projectUrl": "https://github.com/velopack/velopack",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/velopack/velopack",
+      "branch": "refs/heads/master",
+      "commit": "ed8600eee530a38d2669444b03eb240e56bc5aa3"
+    },
+    "authors": "Velopack Ltd,Caelan Sayler,Kevin Bost"
+  },
+  {
+    "package": "VRChat.OSCQuery/0.0.7",
+    "license": "License.md",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/vrchat-community/vrc-oscquery-lib"
+    },
+    "authors": "VRChat Developers"
+  },
+  {
+    "package": "Xaml.Behaviors.Interactions.Draggable/11.3.9.5",
+    "license": "MIT",
+    "projectUrl": "https://github.com/wieslawsoltes/Xaml.Behaviors",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/wieslawsoltes/Xaml.Behaviors",
+      "commit": "afde52f8e459d82f06ce0edf83442ee56650ec92"
+    },
+    "authors": "Wies\u0142aw \u0160olt\u00e9s"
+  },
+  {
+    "package": "Xaml.Behaviors.Interactivity/11.3.9.5",
+    "license": "MIT",
+    "projectUrl": "https://github.com/wieslawsoltes/Xaml.Behaviors",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/wieslawsoltes/Xaml.Behaviors",
+      "commit": "afde52f8e459d82f06ce0edf83442ee56650ec92"
+    },
+    "authors": "Wies\u0142aw \u0160olt\u00e9s"
+  }
+]

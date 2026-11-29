@@ -1,0 +1,68 @@
+"""Guided per-fit crossing calibration; references live in memory only."""
+import numpy as np
+from .cross_calibration import CrossCalibration
+from .wide_eyes import PerFitWide
+from .angular_cross import AngularCross
+
+
+class PreviewCalibration:
+    continuous_convergence = False
+    stages=[(0,8,'neutral','Relax your face and look ahead.'),
+            (8,14.5,'gaze','Look around normally.'),
+            (14.5,21,'brows','Lower your brows.'),
+            (21,27.5,'lids','Squint, blink, and relax.'),
+            (27.5,34,'wide','Widen your eyes and hold.'),
+            (34,40.5,'cross','Cross your eyes now, and hold.'),
+            (40.5,45,'recovery','Relax. Look ahead.')]
+
+    def __init__(self,scale,cross_reference='existing',wide_reference='strict',continuous_convergence=False):
+        if cross_reference not in ['existing','directional'] or wide_reference not in ['strict','gap']:raise ValueError('Unknown calibration variant')
+        self.cross=AngularCross(scale) if cross_reference=='directional' else CrossCalibration(scale)
+        self.shadow_cross_kind='existing' if cross_reference=='directional' else 'directional'
+        self.shadow_cross=CrossCalibration(scale) if cross_reference=='directional' else AngularCross(scale)
+        self.shadow_cross_accepted=False;self.shadow_cross_reason=None
+        self.wide=PerFitWide(scale,adaptive=wide_reference=='gap',relaxation_fallback=continuous_convergence)
+        self.wide_samples=[]
+        self.neutral=[];self.ordinary=[];self.positive=[];self.recovery=[]
+        self.complete=False;self.accepted=False;self.reason=None
+        self.continuous_convergence = continuous_convergence
+        if continuous_convergence:
+            self.stages = self.stages[:-2] + [(34,38.5,'recovery','Relax. Look ahead.')]
+
+    def update(self,elapsed,features,active=True):
+        stage=next((s for s in self.stages if s[0]<=elapsed<s[1]),None)
+        if stage:
+            start,end,name,prompt=stage
+            if active and elapsed>=start+(2.7 if name=='neutral' else 2.) and elapsed<=end-.3:
+                group={'neutral':self.neutral,'gaze':self.ordinary,'brows':self.ordinary,'lids':self.ordinary,
+                       'wide':self.wide_samples,'cross':self.positive,'recovery':self.recovery}.get(name)
+                if group is not None:group.append(features[0].copy())
+            return name,prompt
+        if not self.complete:
+            self.complete=True
+            try:
+                if not self.continuous_convergence:
+                    self.cross.fit(self.neutral,self.positive,self.ordinary+self.wide_samples)
+                    if len(self.recovery)<5 or np.max(self.cross.predict(self.recovery))>=.55:
+                        raise ValueError('Cross score stayed high after relaxation')
+                    self.accepted=True
+            except ValueError as error:
+                self.reason=str(error);self.cross.direction=None
+            # Diagnostic comparison only; shadow scores never drive the avatar.
+            try:
+                if not self.continuous_convergence:
+                    self.shadow_cross.fit(self.neutral,self.positive,self.ordinary+self.wide_samples)
+                    if len(self.recovery)<5 or np.max(self.shadow_cross.predict(self.recovery))>=.55:
+                        raise ValueError('Shadow score stayed high after relaxation')
+                    self.shadow_cross_accepted=True
+            except ValueError as error:
+                self.shadow_cross_reason=str(error);self.shadow_cross.direction=None
+            self.wide.fit(self.neutral,self.wide_samples,self.ordinary+self.positive,self.recovery)
+        if self.accepted and all(self.wide.accepted):
+            prompt='Ready. Try gaze, squints, brows, widening and deliberate crossing.'
+        else:
+            prompt='Eye tracking is ready. Gaze, blinks and brows are live.'
+            if not self.continuous_convergence and not self.accepted:prompt+=' Crossing is unavailable because its reference was not accepted.'
+            missing=[eye for eye,accepted in zip(['left','right'],self.wide.accepted) if not accepted]
+            if missing:prompt+=' Widening is unavailable for the '+(' and '.join(missing))+' eye'+('s.' if len(missing)>1 else '.')
+        return 'live',prompt

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">ViewBeyond app icon</title>
+  <rect x="4" y="4" width="120" height="120" rx="29" fill="#102027"/>
+  <path fill="#ECF8F4" fill-rule="evenodd" d="M24 43 Q25 37 32 35 Q64 26 96 35 Q103 37 104 43 L105 57 Q106 66 99 70 L83 79 Q77 82 72 77 L68 73 Q64 69 60 73 L56 77 Q51 82 45 79 L29 70 Q22 66 23 57 Z M36 54 Q64 29 92 54 Q64 79 36 54 Z"/>
+  <circle cx="64" cy="54" r="9" fill="#45E5B6"/>
+  <g fill="#45E5B6">
+    <circle cx="50" cy="88" r="3.5"/>
+    <circle cx="64" cy="93" r="3.5"/>
+    <circle cx="78" cy="88" r="3.5"/>
+  </g>
+</svg>

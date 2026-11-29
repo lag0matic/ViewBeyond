@@ -1,0 +1,7 @@
+-r requirements-capture.txt
+torch==2.6.0
+onnxruntime==1.20.1
+onnx==1.22.0
+pyserial==3.5
+# pyserial is also vendored under vendor/ for this local build.
+# The imported VRChat bridge uses .NET 10 and Microsoft.AspNetCore.App 10.

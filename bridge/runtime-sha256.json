@@ -1,0 +1,15 @@
+{
+  "CommunityToolkit.Mvvm.dll": "7d7eb5c066cfe883b439b1200bf5dcb387b1e5319dd2edbdaa9e23adfe416452",
+  "Gameloop.Vdf.dll": "c703e1d542c5c3168e6250880c140b5f792f1ea5affdb3f1be8c917b46dc64ec",
+  "MeaMod.DNS.dll": "6fbea5a71994fe75cfd3aa34ec57a172fd9cbb5a873f1dfa2b398807f9db4cef",
+  "Newtonsoft.Json.dll": "a28c251dfe36d881e9e2462e171441b8b0ec156fe3f452602c9149b1b9efe05b",
+  "OscCore.dll": "0c501fbe786c7913ff7aaf06b0a2882e9e56ff374c0565ac9b9d85f198d0254a",
+  "Sentry.dll": "9cf524192f40e6a5cd638a07ecb9a114f0998e4131794599e47b209779e91ebb",
+  "vrc-oscquery-lib.dll": "0a3f48a672fd4410bc7172364cb88191d2d739613b59ddc957cb853788df7b4c",
+  "VRCFaceTracking.Core.dll": "aee8686f0c4daa0abde030fabad1b4a9629931294941c720a384fb7ebe46b187",
+  "VRCFaceTracking.SDK.dll": "c066f16805f6780a99725cd32a33e2be11900bce5488555cb562ef5cb00092b9",
+  "fti_osc.dll": "668628bcaf181617839663fe3624f42eb7d36ae3d16e3434ace40a9545aa982e",
+  "msvcp140.dll": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+  "vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+  "vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e"
+}

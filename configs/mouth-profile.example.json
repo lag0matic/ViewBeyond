@@ -1,0 +1,303 @@
+{
+  "version": 1,
+  "model": "faceModel.onnx",
+  "model_sha256": "14a907b116c885b1a383f4297569d305e752ce7499b18a6040fd5126a7859719",
+  "camera_address": "",
+  "camera_transform": {
+    "Gamma": 1.0,
+    "RotationRadians": 0.0,
+    "UseRedChannel": false,
+    "UseHorizontalFlip": false,
+    "UseVerticalFlip": false,
+    "Roi": {
+      "X": 0,
+      "Y": 0,
+      "Width": 0,
+      "Height": 0
+    }
+  },
+  "filter": {
+    "enabled": true,
+    "min_cutoff": 0.5,
+    "beta": 3.0,
+    "derivative_cutoff": 1.0
+  },
+  "calibration": {
+    "cheekPuffLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "cheekPuffRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "cheekSuckLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "cheekSuckRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "jawOpen": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "jawForward": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "jawLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "jawRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "noseSneerLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "noseSneerRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthFunnel": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthPucker": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthRollUpper": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthRollLower": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthShrugUpper": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthShrugLower": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthClose": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthSmileLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthSmileRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthFrownLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthFrownRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthDimpleLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthDimpleRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthUpperUpLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthUpperUpRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthLowerDownLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthLowerDownRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthPressLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthPressRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthStretchLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "mouthStretchRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "tongueOut": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "tongueUp": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "tongueDown": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "tongueLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "tongueRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "tongueRoll": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "tongueBendDown": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "tongueCurlUp": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "tongueSquish": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "tongueFlat": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "tongueTwistLeft": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    },
+    "tongueTwistRight": {
+      "Lower": 0.0,
+      "Upper": 1.0,
+      "Min": 0.0,
+      "Max": 1.0
+    }
+  },
+  "output": {
+    "address": "127.0.0.1",
+    "port": 8888,
+    "prefix": "",
+    "integrated_bridge": true
+  }
+}
