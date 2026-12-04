@@ -10,6 +10,16 @@ def closure_curve(score):
     return float(score)**2
 
 
+def expressive_lid_opening(opening, strength):
+    """Scale partial closure, tapering back to the measured lid for a blink."""
+    if strength == 1. or opening <= .05:
+        return opening
+    closure = 1. - opening
+    blend = min(1., max(0., (closure - .45) / .50))
+    blend = blend * blend * (3. - 2. * blend)
+    return 1. - closure * (strength + (1. - strength) * blend)
+
+
 class SocialOutputs:
     def __init__(self,gaze_tau=.025,maximum_speed=720.,normal_vergence=1.75,cross_vergence=40.,settings_store=None):
         self.controls=ControlFilters(settings_store)
@@ -19,8 +29,10 @@ class SocialOutputs:
         self.last_vergence_time=None
         self.brow_values={'brow_raise':None,'brow_lower':None}
         self.wink_since={'left':None,'right':None}
-        self.lids={e:{'closed':False,'opening':None,'partial_score':None,'partial_since':None,'score':0.,'blink_until':0.,'wide':0.} for e in ['left','right']}
-        self.pupils={e:{'start':None,'reference':None,'samples':[],'recent':deque(maxlen=5),'value':.5} for e in ['left','right']}
+        self.lids={e:{'closed':False,'opening':None,'partial_score':None,'partial_since':None,'score':0.,
+                      'last_full_closure':None,'blink_until':0.,'wide':0.} for e in ['left','right']}
+        self.pupils={e:{'start':None,'reference':None,'samples':[],'recent':deque(maxlen=5),'value':.5,
+                        'last_observed':None} for e in ['left','right']}
 
     def update_convergence(self, measured, timestamp, dt):
         span = self.cross - self.normal
@@ -47,7 +59,12 @@ class SocialOutputs:
         closure_scores={}
         for eye in ['left','right']:
             reading=tracking['eyes'][eye]
-            closure_scores[eye]=self.controls.process('closure_'+eye,reading.get('lid_closed_score',reading['fully_closed_score']),t)
+            # Reopening traverses the same scores as a held squint. Bring the
+            # optional middle-range boost back gradually after a full blink.
+            last_closed=self.lids[eye]['last_full_closure']
+            weight=1. if last_closed is None else min(1.,max(0.,(t-last_closed-.16)/.12))
+            closure_scores[eye]=self.controls.process('closure_'+eye,reading.get('lid_closed_score',reading['fully_closed_score']),t,
+                                                       midpoint_weight=weight)
         wink_active={}
         for eye,confidence,opposite in [('left',wink_left,wink_right),('right',wink_right,wink_left)]:
             reading=tracking['eyes'][eye]
@@ -102,6 +119,7 @@ class SocialOutputs:
             self.controls.observed('cross_strength',self.cross_amount)
         vergence=self.normal+(self.cross-self.normal)*self.cross_amount
         eyes={}
+        measured_pupils=[]
         for eye,sign in [('left',1),('right',-1)]:
             p=self.pupils[eye];reading=tracking['eyes'][eye];major=reading.get('apparent_pupil_major_px')
             continuous_lid=reading.get('continuous_lid',False)
@@ -126,6 +144,8 @@ class SocialOutputs:
             if continuous_lid:lid['closed']=score>=1.
             elif score>=force_at or (candidate and not sustained):lid['closed']=True
             elif score<=reopen_at or sustained or (partial_cue and score<.75):lid['closed']=False
+            if continuous_lid and lid['closed']:
+                lid['last_full_closure']=t
             channel='squint_'+eye
             partial_score = score
             if continuous_lid:
@@ -167,7 +187,7 @@ class SocialOutputs:
             self.controls.observed(channel,lid['wide'])
             stock_pupil=reading.get('stock_pupil_size')
             if stock_pupil is not None:major=stock_pupil
-            if reading['boundary_supported'] and reading['fully_closed_score']<.2 and major is not None and major>0:
+            if reading['boundary_supported'] and reading['fully_closed_score']<.2 and major is not None and math.isfinite(major) and major>0:
                 if p['start'] is None:p['start']=t
                 if p['reference'] is None:
                     p['samples'].append(float(major))
@@ -178,12 +198,17 @@ class SocialOutputs:
                     pupil=float(np.clip(.5+(sample/p['reference']-1)/.7,0,1))
                     pupil=self.controls.process('pupil_'+eye,pupil,t)
                     p['value']+=(pupil-p['value'])*(1-math.exp(-dt/.18) if self.controls.baseline('pupil_'+eye) else 1.)
+                    p['last_observed']=t
+                    measured_pupils.append(p['value'])
+            if p['last_observed'] is not None and t-p['last_observed']>.5:
+                p['value']=.5
             center=np.zeros(2) if self.common is None and self.cross_amount>0 else self.common
             if center is not None and not continuous:center=center*(1-self.cross_amount)
             partial_output=visible_squint if continuous_lid else float(np.clip((1-lid['opening'])/.65,0,1))
             eyes[eye]={'yaw_deg':None if center is None else float(center[0]+sign*vergence/2),
                        'pitch_deg':None if center is None else float(center[1]),
-                       'opening':lid['opening'],
+                       'opening':expressive_lid_opening(lid['opening'], self.controls.config.get('partial_closure_strength', 1.))
+                                 if continuous_lid else lid['opening'],
                        'wide':lid['wide'],
                        'squint':partial_output*(1-compensation) if not lid['closed'] else 0.,
                        'pupil':p['value'],'pupil_source':('relative_bigscreen' if stock_pupil is not None else 'relative_geometry') if p['reference'] is not None else 'startup_neutral'}
@@ -211,6 +236,7 @@ class SocialOutputs:
             suppression = float(np.clip((lower_amount - .02) / .13, 0., 1.))
             brows['brow_raise'] = raise_amount * (1. - suppression)
         self.controls.publish()
-        return {'eyes':eyes,'cross_amount':self.cross_amount,'cross_intent_controlled':not continuous,'wink_isolation_active':wink_active,
+        return {'eyes':eyes,'measured_pupil':sum(measured_pupils)/len(measured_pupils) if measured_pupils else None,
+                'cross_amount':self.cross_amount,'cross_intent_controlled':not continuous,'wink_isolation_active':wink_active,
                 **brows,
                 'note':'Avatar shaping, not raw gaze accuracy. Brow and cross inputs are optional appearance proxies; cross defaults off.'}

@@ -17,6 +17,7 @@ CACHE=ROOT/'data/app_audio'
 
 def prompt_catalog():
     phrases={stage[3] for stage in PreviewCalibration.stages}
+    phrases.update(stage[3] for stage in PreviewCalibration.bigscreen_stages)
     phrases.update(stage[4] for stage in EXPRESSION_STAGES)
     phrases.update(instruction for _, _, instruction in POSES)
     phrases.update((HOLD_CUE, DONE_CUE))

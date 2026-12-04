@@ -58,16 +58,22 @@ def validate_profile(profile):
     return profile
 
 
-def transform(image,settings,size=(224,224)):
-    """Match the source ImageTransformer, including its full-ROI fallback."""
+def camera_gray(image,settings):
     if image is None or image.dtype!=np.uint8:raise ValueError('Expected a decoded uint8 camera frame')
-    h,w=image.shape[:2];r=settings['Roi'];x,y,rw,rh=[int(r[k]) for k in ['X','Y','Width','Height']]
-    if x<0 or y<0 or rw<=0 or rh<=0 or x+rw>w or y+rh>h or rw==w or rh==h:x,y,rw,rh=0,0,w,h
-    result=image[y:y+rh,x:x+rw].copy()
+    result=image
     if result.ndim==3:result=result[:,:,0] if settings.get('UseRedChannel') else cv2.cvtColor(result,cv2.COLOR_BGR2GRAY)
     # Baballonia's Gamma property is actually a linear brightness multiplier.
     gain=float(np.float32(settings.get('Gamma',1.)))
     if gain!=1.:result=np.clip(np.rint(result.astype(np.float64)*gain),0,255).astype(np.uint8)
+    return result
+
+
+def transform(image,settings,size=(224,224)):
+    """Crop in sensor pixels, then orient and resize for the mouth model."""
+    if image is None or image.dtype!=np.uint8:raise ValueError('Expected a decoded uint8 camera frame')
+    h,w=image.shape[:2];r=settings['Roi'];x,y,rw,rh=[int(r[k]) for k in ['X','Y','Width','Height']]
+    if x<0 or y<0 or rw<=0 or rh<=0 or x+rw>w or y+rh>h:x,y,rw,rh=0,0,w,h
+    result=camera_gray(image[y:y+rh,x:x+rw],settings)
     angle=float(np.float32(settings.get('RotationRadians',0.)));hf=settings.get('UseHorizontalFlip',False);vf=settings.get('UseVerticalFlip',False)
     tw,th=size
     if angle or hf or vf:

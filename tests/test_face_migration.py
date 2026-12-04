@@ -38,6 +38,68 @@ class FaceMigrationTests(unittest.TestCase):
         t['Roi']={'X':1,'Y':1,'Width':2,'Height':2}
         np.testing.assert_array_equal(transform(image,t,(2,2)),image[1:3,1:3])
 
+    def test_edge_touching_square_and_oriented_canvas_coordinates(self):
+        from viewbeyond.face_framing import square_roi,view_matrix
+        import cv2
+        t=profile()['camera_transform']
+        img=np.arange(24,dtype=np.uint8).reshape(4,6)
+        t['Roi']=square_roi(3,0,4,6,4)
+        np.testing.assert_array_equal(transform(img,t,(4,4)),img[:,2:])
+        for angle in (0.,.3,1.57):
+            for flip in (True,False):
+                t.update(RotationRadians=angle,UseHorizontalFlip=flip,UseVerticalFlip=True)
+                mat=view_matrix(640,480,410,295,t)
+                display=mat @ [450,96,1.]
+                point=cv2.invertAffineTransform(mat) @ [*display,1.]
+                np.testing.assert_allclose(point,[450,96],atol=1e-8)
+
+    def test_drag_previews_then_release_persists_and_reset_restores_full_frame(self):
+        import json,tempfile,tkinter as tk
+        from pathlib import Path
+        from types import SimpleNamespace
+        from viewbeyond.desktop_app import DesktopApp
+        from viewbeyond.face_framing import MouthFraming
+        try:
+            root=tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(str(error))
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        app=DesktopApp.__new__(DesktopApp)
+        app.face=None
+        app.face_profile=profile()
+        app.mouth_training=SimpleNamespace(capture_started=None)
+        app.face_profile['camera_transform'].update(RotationRadians=.3,UseHorizontalFlip=True)
+        with tempfile.TemporaryDirectory() as folder:
+            app.profile_path=Path(folder)/'profile.json'
+            app.save_profile(app.face_profile)
+            original=app.profile_path.read_bytes()
+            editor=MouthFraming(root,app.apply_crop)
+            editor.window.withdraw()
+            frame=np.arange(120*100,dtype=np.uint8).reshape(100,120)
+            def pointer(x,y):
+                px,py=editor.matrix @ [x,y,1.]
+                return SimpleNamespace(x=px,y=py)
+            with patch.object(editor.canvas,'winfo_width',return_value=370),patch.object(editor.canvas,'winfo_height',return_value=285):
+                editor.draw(frame,app.face_profile['camera_transform'])
+                editor.press(pointer(10,1))
+                editor.motion(pointer(30,20))
+                editor.release(pointer(30,20))
+                resized=app.face_profile['camera_transform']['Roi']
+                self.assertLess(resized['Width'],100)
+                editor.draw(frame,app.face_profile['camera_transform'])
+                saved=app.profile_path.read_bytes()
+                editor.press(pointer(60,50))
+                editor.motion(pointer(51,45))
+                self.assertNotEqual(resized,app.face_profile['camera_transform']['Roi'])
+                self.assertEqual(saved,app.profile_path.read_bytes())
+                editor.release(pointer(51,45))
+                self.assertEqual(json.loads(app.profile_path.read_text()),app.face_profile)
+                self.assertNotEqual(original,app.profile_path.read_bytes())
+                editor.reset()
+                self.assertEqual(original,app.profile_path.read_bytes())
+                editor.close()
+
     def test_invalid_calibration_rejects_without_model_fallback(self):
         p=profile();p['calibration']['jawOpen']['Upper']=0
         with self.assertRaises(ValueError):validate_profile(p)

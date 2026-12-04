@@ -65,15 +65,22 @@ def validate(config):
             for name in set(CHANNELS)-set(config['channels']):config['channels'][name]=defaults()['channels'][name]
     if not isinstance(config,dict) or config.get('version')!=1 or not isinstance(config.get('channels'),dict) or set(config['channels'])!=set(CHANNELS):
         raise ValueError('Invalid control profile version or channels')
+    strength = config.get('partial_closure_strength', 1.)
+    if isinstance(strength, bool) or not isinstance(strength, (float, int)) or not 0. <= strength <= 1.:
+        raise ValueError('Partial closure strength must be between zero and one')
     result=copy.deepcopy(config)
     for name,c in result['channels'].items():
         expected=set(defaults()['channels'][name])
+        if name.startswith('closure_') and isinstance(c,dict) and 'squint_midpoint' in c:
+            expected.add('squint_midpoint')
         if not isinstance(c,dict) or set(c)!=expected:raise ValueError(f'Unexpected settings for {name}')
         if c['mode'] not in ('baseline','one_euro','off'):raise ValueError('Unknown smoothing mode')
         for key in expected-{'mode'}:
             if isinstance(c[key],bool) or not isinstance(c[key],(float,int)) or not math.isfinite(c[key]):
                 raise ValueError(f'{name}: {key} must be a finite number')
         if c['input_max']-c['input_min']<.001:raise ValueError('Input maximum must exceed minimum by at least 0.001')
+        if 'squint_midpoint' in c and not .18<=c['squint_midpoint']<=.78:
+            raise ValueError('Invalid tuned squint midpoint')
         _,lo,hi=CHANNELS[name]
         disabled_wink = name=='wink_isolation' and c['output_min']==c['output_max']==0.
         if not disabled_wink and not lo<=c['output_min']<c['output_max']<=hi:
@@ -94,12 +101,19 @@ def validate(config):
     return result
 
 
-def remap(value,c):
+def remap(value,c,midpoint_weight=1.):
     if 'input_center' in c:
         center=c['input_center']
         if value<center:return max(c['output_min'],(value-center)/(center-c['input_min'])*-c['output_min'])
         return min(c['output_max'],(value-center)/(c['input_max']-center)*c['output_max'])
     fraction=min(1.,max(0.,(value-c['input_min'])/(c['input_max']-c['input_min'])))
+    if 'squint_midpoint' in c and fraction < .85 and midpoint_weight>0:
+        mid=c['squint_midpoint']
+        if fraction <= mid:
+            tuned=.55*fraction/mid
+        else:
+            tuned=.55+.30*(fraction-mid)/(.85-mid)
+        fraction=fraction+(tuned-fraction)*midpoint_weight
     return c['output_min']+fraction*(c['output_max']-c['output_min'])
 
 
@@ -167,8 +181,8 @@ class ControlFilters:
 
     def baseline(self,name):return self.config['channels'][name]['mode']=='baseline'
 
-    def process(self,name,value,timestamp,force_zero=False,filter_input=False,bypass_smoothing=False):
-        c=self.config['channels'][name];mapped=0. if force_zero else remap(float(value),c)
+    def process(self,name,value,timestamp,force_zero=False,filter_input=False,bypass_smoothing=False,midpoint_weight=1.):
+        c=self.config['channels'][name];mapped=0. if force_zero else remap(float(value),c,midpoint_weight)
         f=self.filters[name]
         source=float(value) if filter_input else mapped
         if c['mode']=='one_euro' and not bypass_smoothing:

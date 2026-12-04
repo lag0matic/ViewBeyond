@@ -28,15 +28,30 @@ class BigscreenTracking:
     def reset(self):
         self.reference = None
         self.samples = []
+        self.center_delay = 0.
+        self.retry_center = False
+        self.sampled_center = False
+
+    def calibration_elapsed(self, elapsed):
+        """Hold the rest of the routine at the end of the look-ahead window."""
+        if self.reference is None:
+            return min(elapsed, 7.7)
+        return elapsed - self.center_delay
 
     def update(self, gray, timestamp, elapsed, active):
         prediction = self.backend.predict(gray)
         self.last_images = eye_images(gray, 128)[None, :, None]
         self.last_encoded = image_features(self.network.encoder, self.last_images)
-        if active and 2.7 <= elapsed <= 7.7 and max(prediction.closure) < .65:
+        self.sampled_center = (self.reference is None and active and elapsed >= 2.7
+                               and np.all(np.asarray(prediction.closure) < .65)
+                               and np.isfinite(prediction.uncalibrated_driver_angles).all())
+        if self.sampled_center:
             self.samples.append(prediction.uncalibrated_driver_angles)
-        if elapsed > 7.7 and self.reference is None and len(self.samples) >= 20:
+        if elapsed >= 7.7 and self.reference is None and len(self.samples) >= 20:
             self.reference = np.median(self.samples, axis=0)
+            self.center_delay = elapsed - 7.7
+        if elapsed >= 7.7 and self.reference is None:
+            self.retry_center = True
         eyes, gaze = {}, {}
         for j, eye in enumerate(('left', 'right')):
             closure = float(prediction.closure[j])

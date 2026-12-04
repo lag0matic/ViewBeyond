@@ -2,25 +2,41 @@
 
 ViewBeyond is a Windows desktop tracker for VRChat. You can run just the mouth camera, or add eye tracking with a Bigscreen Beyond 2e. The mouth controls let you tune how much movement reaches the avatar, smooth the signal, and train an optional personal model on your own poses. The built-in VRChat bridge supports avatars configured for legacy VRCFaceTracking or native face tracking.
 
+## Install on Windows
+
+[Download the Windows x64 installer from the latest release.](https://github.com/lag0matic/ViewBeyond/releases/latest)
+
+Under **Assets**, choose `ViewBeyond-Setup-…-x64.exe` and run it. It installs for the current user and includes Python, the built-in VRChat bridge, the stock mouth model, and ViewBeyond's eye expression models. Setup checks the models before finishing and preserves existing profiles and camera settings during repairs and upgrades.
+
+Open **ViewBeyond model setup** from Start to check again, choose a custom driver folder, open Bigscreen's official Steam installer, or restore the stock mouth model from Project Babble. The download is verified before replacement. Rerunning the installer restores bundled eye expression files offline. Steam supplies Bigscreen's eye runtime separately. [Bigscreen's installation guide](https://bigscreen-inc.frontkb.com/en/articles/2700928)
+
 ## Run mouth tracking from source
 
 Use 64-bit Python 3.12 on Windows. Tkinter is included with the standard Windows Python installation. From the source folder, run these commands in PowerShell.
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-app.txt pefile
+.\.venv\Scripts\python.exe -m pip install -r requirements-app.txt
 New-Item -ItemType Directory -Force data/face/profile
 Copy-Item configs/mouth-profile.example.json data/face/profile/profile.json
 ```
 
-Download the [stock Project Babble mouth model](https://github.com/Project-Babble/Baballonia/blob/main/src/Baballonia/faceModel.onnx) as a raw file and save it as `data/face/profile/faceModel.onnx`. Its expected SHA-256 is `14a907b116c885b1a383f4297569d305e752ce7499b18a6040fd5126a7859719`. If upstream has changed the file, obtain the matching copy from a known-good ViewBeyond runtime bundle or the maintainer.
+Save the stock model as `data/face/profile/faceModel.onnx`. Its expected SHA-256 is `14a907b116c885b1a383f4297569d305e752ce7499b18a6040fd5126a7859719`. [Download the matching Project Babble model.](https://raw.githubusercontent.com/Project-Babble/Baballonia/c51b22b845bb760d47cc5dda2fe27c9b07a19cc7/src/Baballonia/faceModel.onnx)
 
 ```powershell
 Get-FileHash data/face/profile/faceModel.onnx -Algorithm SHA256
 .\.venv\Scripts\python.exe -m viewbeyond.desktop_app
 ```
 
-On **Tracking**, clear **Eyes** for mouth-only use, select your mouth camera or COM port under **Mouth camera settings**, enable **Mouth**, and click **Start tracking**. Open **Mouth → Mouth ranges and smoothing** for jaw open, smile, frown, pucker, and tongue out. **Advanced expressions** shows all 45 channels. Sliders apply live and save on release. **Capture and train** and **Train from saved capture** are optional. Your new model and captures stay in the local `data/face/` tree.
+On launch, **Tracking** previews the selected cameras so you can check the headset fit and mouth framing. Clear **Eyes** for mouth-only use. Select your mouth camera or COM port under **Mouth camera settings** and enable **Mouth**. Click **Start tracking** when you're ready for calibration and avatar output. **Stop tracking** releases the cameras.
+
+The eye camera picker remembers the Windows device even if its number changes. If it is missing, reconnect it and click **Refresh**, or choose its replacement. During Bigscreen calibration, look straight ahead with both eyes open. If ViewBeyond misses the center reference, it holds that step and resumes the routine when it has a usable reference.
+
+During Bigscreen tracking, a dismissible reminder beside the eye cameras identifies a persistently hazy view. It compares fresh, open-eye images with a separate clarity reference for each eye and clears when the picture recovers. The local reference contains measurements only. The output indicator shows **Waiting for avatar**, **Native face tracking**, or **Legacy VRCFT** when using the built-in bridge.
+
+Open **Mouth → Mouth ranges and smoothing** for jaw open, smile, frown, pucker, and tongue out. **Advanced expressions** shows all 45 channels. Sliders apply live and save on release. **Capture and train** and **Train from saved capture** are optional. Your new model and captures stay in the local `data/face/` tree.
+
+For an off-center mouth camera, open **Tracking → Adjust framing**. Drag the box over your mouth and drag a corner to resize. The second view shows the input used for tracking and new mouth training captures. Release the pointer to save the crop, or use **Reset to full frame**.
 
 ## Connect to VRChat
 
@@ -36,9 +52,9 @@ With the bridge built, close standalone VRCFaceTracking and other Baballonia cop
 
 ## Add Bigscreen eye tracking
 
-1. Install the official Beyond driver through Steam and use the matching **0.108.2.bd9420-alpha** build. ViewBeyond expects `BeyondHID.exe` and `et-generic-v6-dml.model` from the same installation. Steam libraries outside the default location are supported with `--driver`. Availability of this specific older build depends on Bigscreen. See the [official Beyond setup guide](https://bigscreenvr.com/mybeyond/).
+1. Install Beyond Utility through Steam and its eye tracking add-on. ViewBeyond supports the verified generic v6 DML and CPU weights. Its reference driver is **0.108.2.bd9420-alpha**. Updates with matching executable code and read-only data at the verified locations also work. Setup and normal startup keep a local copy of the verified driver executable and generic model under `data/bigscreen-runtime/`. Automatic discovery searches Steam libraries first, then uses this copy if a Steam update changes the runtime. An explicit `--driver` checks that folder directly. A first install with a different runtime needs a compatible local copy or an update adding support. [Official Beyond setup guide](https://bigscreenvr.com/mybeyond/)
 2. Create `data/face/profile-bigscreen/` with the example profile renamed to `profile.json` and the verified stock mouth model beside it. Keep the recipient's own calibration files local.
-3. Get the ViewBeyond eye accessory weights from a known-good ViewBeyond runtime bundle or the maintainer. There is no public upstream download for these weights. Copy just the following directories from that bundle into `outputs/` at the source root. Keep the supplied provenance files with their models.
+3. Install the matching ViewBeyond release. In its installation folder (by default `%LOCALAPPDATA%\Programs\ViewBeyond`), open `outputs` and copy the following four directories into `outputs/` in your checkout. Keep the supplied provenance files beside the models. [ViewBeyond releases](https://github.com/lag0matic/ViewBeyond/releases)
 
    | Directory | Contents |
    | --- | --- |
@@ -54,9 +70,22 @@ With the bridge built, close standalone VRCFaceTracking and other Baballonia cop
    .\.venv\Scripts\python.exe -m viewbeyond.share_launcher
    ```
 
-5. Disable native Beyond eye tracking before opening ViewBeyond's eye camera. Start tracking and follow the on-screen calibration. The camera feeds and rendered eyes appear together. **Calibration → Tune eye gestures** saves a dated range profile you can compare with the baseline.
+5. Disable native Beyond eye tracking before opening ViewBeyond. Check the camera images, then click **Start tracking**. During the 53-second fit calibration, hold a moderate squint, relax, and blink once at each of two tones. During tracking, the camera feeds and rendered eyes appear together. To change your ranges, run **Calibration → Tune eye gestures**. Its separate left- and right-wink cues use two quick winks per side. Reliable measurements go into a dated profile you can compare with the baseline. Startup alone keeps your saved ranges.
 
 Prerecorded guidance is optional. Copy the compatible `data/app_audio/` WAV cache and manifest from a clean ViewBeyond bundle, or run `python tools/prepare_app_audio.py --endpoint <speech-URL>` with a compatible WAV-generating endpoint you control. On-screen prompts are available without this cache.
+
+## Build the Windows installer
+
+Start with a fresh checkout, the source dependencies above, the .NET 10 SDK, and Inno Setup 6. Copy the four eye model directories, the stock `data/face/profile-bigscreen/faceModel.onnx`, and `data/app_audio/` from a matching release. Activate the source environment and build the executable, bridge, and installer.
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m pip install pyinstaller==6.11.1 Pillow
+.\tools\build_windows_exe.ps1 -BuildOnly
+.\tools\build_installer.ps1 -Version 2026.12.4 -ExeDirectory outputs/windows-exe-build/dist/ViewBeyond -BridgeDirectory outputs/windows-exe-build/bridge-win-x64
+```
+
+The installer is written to `outputs/installers/`. Packaging uses stock defaults and excludes local calibration, training captures, personal mouth weights and the local Bigscreen runtime cache.
 
 ## Source and credits
 

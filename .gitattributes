@@ -1,0 +1,6 @@
+# Eye model provenance includes the exact bytes of these five source files.
+viewbeyond/model.py text eol=lf
+viewbeyond/intent.py text eol=lf
+viewbeyond/intent_centered.py text eol=lf
+viewbeyond/closure.py text eol=lf
+viewbeyond/closure_features.py text eol=lf

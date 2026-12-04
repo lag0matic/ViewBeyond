@@ -8,13 +8,15 @@ class DesktopLifecycleTests(unittest.TestCase):
     def test_optional_audio_and_diagnostics_do_not_block_eye_start(self):
         app=DesktopApp.__new__(DesktopApp)
         app.eyes=app.face=app.speech=None
+        app.camera_previews={}
         app.use_eyes=Mock()
         app.use_eyes.get.return_value=True
         app.use_face=Mock()
         app.use_face.get.return_value=False
         app.save_face_source=Mock()
         app.eye_config={'camera':{}}
-        app.eye_index=Mock()
+        app.eye_device=Mock(index=1,path='device-a')
+        app.dismissed_warnings=set()
         app.performance={}
         app.settings=Mock()
         app.settings.snapshot.return_value=(0,{})
@@ -50,6 +52,7 @@ class DesktopLifecycleTests(unittest.TestCase):
 
     def test_diagnostics_failure_does_not_keep_stopped_workers_attached(self):
         app=DesktopApp.__new__(DesktopApp)
+        app.camera_previews={}
         app.mouth_training=Mock(capture_started=None)
         eyes=Mock()
         app.eyes=eyes

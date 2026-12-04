@@ -38,20 +38,29 @@ class FaceCapture:
     def __init__(self,profile,profile_folder=ROOT/'data/face/profile'):
         self.profile=profile;self.stop_event=threading.Event();self.lock=threading.Lock()
         self.profile_folder=profile_folder
-        self.slot=None;self.latest=None;self.error=None;self.device=None
+        self.slot=None;self.latest=None;self.error=None;self.device=None;self.stalled=False
         self.stats={'read':0,'processed':0,'skipped':0,'released':True}
         self.threads=[threading.Thread(target=f,daemon=True) for f in [self.read,self.process]]
 
+    def start_preview(self):
+        self.threads[0].start()
+
     def start(self):
         try:
-            for thread in self.threads:
-                thread.start()
+            if self.threads[0].ident is None:
+                self.start_preview()
+            else:
+                with self.lock:
+                    self.slot = None
+                    self.stats['read'] = 0
+            self.threads[1].start()
         except RuntimeError:
             self.stop_event.set()
             raise
 
     def publish(self,image):
         with self.lock:
+            self.stalled=False
             self.stats['read']+=1;self.slot=(self.stats['read'],time.perf_counter(),image)
 
     def read(self):
@@ -66,12 +75,20 @@ class FaceCapture:
                 # Match System.IO.Ports defaults; asserting DTR/RTS can reset boards.
                 self.device.dtr=False;self.device.rts=False;self.device.port=address;self.device.open()
                 self.stats['released']=False;parser=BabbleJpegParser()
+                last_frame=time.perf_counter()
                 while not self.stop_event.is_set():
                     data=self.device.read(max(1,min(65536,self.device.in_waiting)))
                     encoded=parser.feed(data)
                     if encoded:
                         image=cv2.imdecode(np.frombuffer(encoded[-1],np.uint8),cv2.IMREAD_GRAYSCALE)
-                        if image is not None:self.publish(image)
+                        if image is not None:
+                            self.publish(image)
+                            last_frame=time.perf_counter()
+                            continue
+                    if not self.stalled and time.perf_counter()-last_frame >= 1.:
+                        with self.lock:
+                            self.stalled=True
+                            self.slot=self.latest=None
             else:
                 source=int(address) if address.isdigit() else address
                 self.device=cv2.VideoCapture(source,cv2.CAP_DSHOW if isinstance(source,int) else cv2.CAP_ANY)
@@ -110,8 +127,10 @@ class FaceCapture:
                     runner = FaceRunner(self.profile_folder, profile)
                 runner.profile=profile
                 result=runner.update(image,timestamp)
+                result['source_frame']=image
                 with self.lock:
-                    if profile['model_sha256'] == self.profile['model_sha256']:
+                    if (not self.stalled and profile['model_sha256'] == self.profile['model_sha256']
+                            and profile['camera_transform'] == self.profile['camera_transform']):
                         self.latest=result
                     self.stats['processed']+=1
         except Exception as error:self.error=str(error);self.stop_event.set()

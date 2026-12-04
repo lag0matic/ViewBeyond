@@ -10,8 +10,10 @@ from .control_filters import CHANNELS, SettingsStore, validate as validate_contr
 from .lid_range_calibration import EXPRESSION_CHANNELS
 from .acquisition_runtime import candidate_control_profile
 from .desktop_theme import apply_theme,PANEL,TEXT,MUTED,CYAN,LINE
-from .face_profile import FaceRunner,validate_profile,FACE_NAMES
+from .face_profile import FaceRunner,transform,validate_profile,FACE_NAMES
+from .face_framing import MouthFraming
 from .face_capture import FaceCapture,face_serial_ports
+from .eye_camera import cameras, find_camera, identity, load_camera_preference, save_camera_data
 from .mouth_training_job import MouthTrainingJob
 from .live_social import LivePipeline
 from .osc_output import BUNDLED_BRIDGE, OscOutput
@@ -31,11 +33,11 @@ MOUTH_BASIC_CHANNELS = {
 
 
 class DesktopApp:
-    def __init__(self,lid_model='current',cross_reference='existing',wide_reference='strict',bigscreen_bin=None):
+    def __init__(self,lid_model='current',cross_reference='existing',wide_reference='strict',bigscreen_bin=None,*,preview_on_start=True):
         face_folder = 'profile-bigscreen' if bigscreen_bin else 'profile'
         self.profile_path=ROOT/'data/face'/face_folder/'profile.json'
         self.face_profile=validate_profile(json.loads(self.profile_path.read_text()))
-        self.face_profile['camera_transform']['Roi'] = dict(X=0,Y=0,Width=0,Height=0)
+        self.framing = None
         self.share_build = (ROOT/'SHARE-PACKAGE.json').is_file()
         self.legacy_share_build = self.share_build and not BUNDLED_BRIDGE.is_file()
         self.face_model_label = 'Stock Babble face model' if self.face_profile['model'] == 'faceModel.onnx' else 'Personal face model'
@@ -62,6 +64,7 @@ class DesktopApp:
                                    aperture_gap_model=str(ROOT/'outputs/eye-aperture-landmark-study-20261103-v3'))
         self.eye_config.update(cross_reference=cross_reference,wide_reference=wide_reference)
         self.eyes=None;self.face=None;self.output=None;self.speech=None;self.controls=None;self.last_prompt=None
+        self.camera_previews = {}
         self.auto_output_pending = False
         self.mouth_controls = None
         self.lid_tune_start_ranges = None
@@ -77,11 +80,17 @@ class DesktopApp:
         self.status=tk.StringVar()
         self.eye_state=tk.StringVar(value='Eyes stopped')
         self.eye_instruction=tk.StringVar()
+        self.dismissed_warnings=set()
+        self.visible_warnings=()
         self.face_state=tk.StringVar(value='Mouth stopped')
         self.output_state=tk.StringVar(value='Output stopped')
         self.use_eyes=tk.BooleanVar(value=True);self.use_face=tk.BooleanVar(value=bool(self.face_profile['camera_address']))
         self.integrated=tk.BooleanVar(value=not self.legacy_share_build and self.face_profile['output']['integrated_bridge'])
-        self.serial=tk.StringVar(value=self.face_profile['camera_address']);self.eye_index=tk.IntVar(value=self.eye_config['camera']['index'])
+        self.serial=tk.StringVar(value=self.face_profile['camera_address'])
+        self.camera_preference_path=ROOT/'data/eyes/camera.json'
+        self.camera_preference=load_camera_preference(self.camera_preference_path,self.eye_config['camera'].get('expected_name','Bigeye'))
+        self.eye_devices=[]
+        self.eye_device=None
         self.face_expression=tk.StringVar(value='jawOpen');self.face_fields={};self.photos={}
         self.preview_frames={}
         self.performance={'eyes':(time.perf_counter(),0,0.),'face':(time.perf_counter(),0,0.)}
@@ -98,6 +107,8 @@ class DesktopApp:
         self.tracking_page();self.eyes_page();self.mouth_page();self.output_page()
         self.run_path=ROOT/'outputs'/('desktop-'+utc_stamp());self.run_path.mkdir(parents=True)
         self.diagnostics=RunDiagnostics(self.run_path);self.settings.on_change=self.log_settings
+        if preview_on_start:
+            self.root.after_idle(self.start_camera_previews)
         self.root.after(50,self.poll)
 
     def title(self,parent,text,description=''):
@@ -107,9 +118,9 @@ class DesktopApp:
     def tracking_page(self):
         p=self.pages['Tracking']
         toolbar=ttk.Frame(p);toolbar.pack(fill='x',pady=(0,12))
-        self.eyes_toggle=ttk.Checkbutton(toolbar,text='Eyes',variable=self.use_eyes)
+        self.eyes_toggle=ttk.Checkbutton(toolbar,text='Eyes',variable=self.use_eyes,command=lambda:self.update_preview('eyes'))
         self.eyes_toggle.pack(side='left')
-        self.face_toggle=ttk.Checkbutton(toolbar,text='Mouth',variable=self.use_face)
+        self.face_toggle=ttk.Checkbutton(toolbar,text='Mouth',variable=self.use_face,command=lambda:self.update_preview('face'))
         self.face_toggle.pack(side='left',padx=(10,14))
         ttk.Separator(toolbar,orient='vertical').pack(side='left',fill='y',padx=(0,12))
         for state in (self.eye_state,self.face_state,self.output_state):
@@ -126,7 +137,14 @@ class DesktopApp:
         eyes.columnconfigure(0,weight=1)
         eyes.rowconfigure(1,weight=3,uniform='eye view')
         eyes.rowconfigure(4,weight=2,uniform='eye view')
-        ttk.Label(eyes,text='Eye cameras',style='PanelHeading.TLabel').grid(row=0,column=0,sticky='w',pady=(0,8))
+        camera_header=ttk.Frame(eyes)
+        camera_header.grid(row=0,column=0,sticky='ew',pady=(0,8))
+        ttk.Label(camera_header,text='Eye cameras',style='PanelHeading.TLabel').pack(side='left')
+        self.camera_picker=ttk.Combobox(camera_header,width=24,state='readonly')
+        self.camera_picker.pack(side='left',padx=10)
+        self.camera_picker.bind('<<ComboboxSelected>>',self.select_eye_camera)
+        self.refresh_camera_button=ttk.Button(camera_header,text='Refresh',command=self.refresh_eye_camera)
+        self.refresh_camera_button.pack(side='left')
         ttk.Label(split,text='Mouth camera',style='PanelHeading.TLabel').grid(row=0,column=1,sticky='w',pady=(0,8))
         self.eye_camera=self.camera_view(eyes,1,0,'Eye cameras stopped')
         self.face_preview=self.camera_view(split,1,1,'Mouth camera stopped')
@@ -134,6 +152,12 @@ class DesktopApp:
         for column,label in enumerate(('Left eye','Right eye')):
             eye_labels.columnconfigure(column,weight=1,uniform='eye')
             ttk.Label(eye_labels,text=label,style='Muted.TLabel',anchor='center').grid(row=0,column=column,sticky='ew')
+        self.quality_notice=ttk.Frame(eye_labels)
+        self.quality_notice.grid(row=1,column=0,columnspan=2,sticky='ew')
+        self.quality_text=ttk.Label(self.quality_notice,wraplength=415)
+        self.quality_text.pack(side='left',fill='x',expand=True)
+        ttk.Button(self.quality_notice,text='Dismiss',command=self.dismiss_camera_warning).pack(side='right')
+        self.quality_notice.grid_remove()
         preview_header=ttk.Frame(eyes);preview_header.grid(row=3,column=0,sticky='ew',pady=(0,8))
         heading=ttk.Label(preview_header,text='Eye preview',style='PanelHeading.TLabel')
         heading.pack(side='left',padx=(0,12))
@@ -155,16 +179,16 @@ class DesktopApp:
 
     def eyes_page(self):
         p=self.pages['Calibration'];self.title(p,'Eye calibration')
-        row=ttk.Frame(p);row.pack(anchor='w',pady=8)
-        ttk.Label(row,text='Bigeye camera index').pack(side='left');ttk.Spinbox(row,from_=0,to=12,textvariable=self.eye_index,width=6).pack(side='left',padx=12)
-        calibration = ('Fit calibration takes about 39 seconds, including widening.' if self.eye_config.get('bigscreen_bin')
-                       else 'Fit calibration takes about 45 seconds, including widening and deliberate crossing.')
+        calibration = ('Fit calibration takes about 53 seconds, including squint, two quick blinks and widening.' if self.eye_config.get('bigscreen_bin')
+                       else 'Fit calibration takes about 59 seconds, including widening and deliberate crossing.')
         ttk.Label(p,text='Disable native Beyond eye tracking first. '+calibration,style='Muted.TLabel').pack(anchor='w',pady=10)
         if self.eye_config['cross_reference']!='existing' or self.eye_config['wide_reference']!='strict':
             ttk.Label(p,text='Experimental calibration: crossing '+self.eye_config['cross_reference']+', widening '+self.eye_config['wide_reference'],style='Muted.TLabel').pack(anchor='w')
         ttk.Button(p,text='Repeat eye calibration',command=self.recalibrate).pack(anchor='w',pady=10)
         if self.eye_config.get('bigscreen_bin'):
             ttk.Button(p,text='Tune eye gestures',command=self.auto_tune_ranges).pack(anchor='w',pady=4)
+            self.lid_check_text=tk.StringVar()
+            ttk.Label(p,textvariable=self.lid_check_text,style='Muted.TLabel').pack(anchor='w')
             profiles = ttk.Frame(p);profiles.pack(anchor='w',pady=6)
             ttk.Label(profiles,text='Eye range profile').pack(side='left')
             self.eye_range_profile = tk.StringVar(value='Current settings')
@@ -203,8 +227,30 @@ class DesktopApp:
             field=ttk.Checkbutton(row,text=label,variable=var)
             field.pack(side='left',padx=(0,12))
             self.face_transform_widgets.append(field)
+        framing=ttk.Button(row,text='Adjust framing…',command=self.open_framing)
+        framing.pack(side='left')
+        self.face_transform_widgets.append(framing)
         for var in (self.brightness,self.rotation,self.hflip,self.vflip):
             var.trace_add('write',self.apply_face_transform)
+
+    def open_framing(self):
+        if self.mouth_training.capture_started is not None:
+            return
+        if self.framing and self.framing.window.winfo_exists():
+            self.framing.window.lift()
+        else:
+            self.framing=MouthFraming(self.root,self.apply_crop)
+
+    def apply_crop(self, roi, persist):
+        if self.mouth_training.capture_started is not None:
+            return
+        profile=copy.deepcopy(self.face_profile)
+        if roi is not None:
+            profile['camera_transform']['Roi']=roi
+        try:
+            self.save_profile(profile,persist=persist)
+        except (OSError,ValueError) as error:
+            self.status.set(f'Could not save mouth framing. {error}')
 
     def mouth_page(self):
         p=self.pages['Mouth']
@@ -378,6 +424,7 @@ class DesktopApp:
         else:
             if not self.eyes:
                 self.use_face.set(bool(address))
+                self.update_preview('face')
 
     def apply_face_transform(self,*_):
         if self.mouth_training.capture_started is not None:
@@ -487,6 +534,8 @@ class DesktopApp:
 
     def start_mouth_training(self):
         try:
+            if self.framing and self.framing.window.winfo_exists():
+                self.framing.close()
             self.mouth_training.start_capture(self.get_face())
         except (OSError, ValueError) as error:
             self.mouth_training_status.set(str(error))
@@ -499,7 +548,11 @@ class DesktopApp:
 
     def speak_mouth_prompt(self, prompt):
         if self.speech is None:
-            self.speech = Speech(True)
+            try:
+                self.speech = Speech(True)
+            except (OSError, RuntimeError):
+                # Keep showing timed pose instructions when audio is unavailable.
+                self.speech = Speech(False)
         self.speech.say(prompt)
 
     def train_saved_mouth(self):
@@ -519,6 +572,143 @@ class DesktopApp:
         self.controls=ControlsPanel(self.settings,embedded=True,
                                     continuous_convergence=bool(self.eye_config.get('bigscreen_bin')),master=self.root)
 
+    def start_camera_previews(self):
+        if self.closing or self.eyes or self.face:
+            return
+        self.status.set('Check your headset fit, then click Start tracking.')
+        self.refresh_eye_camera()
+        self.update_preview('face')
+
+    def dismiss_camera_warning(self):
+        self.dismissed_warnings.update(self.visible_warnings)
+        self.show_camera_warnings(())
+
+    def show_camera_warnings(self,warnings):
+        visible=tuple(w for w in warnings if w not in self.dismissed_warnings)
+        if visible==self.visible_warnings:
+            return
+        self.visible_warnings=visible
+        if visible:
+            subject=visible[0][0]+' eye camera looks' if len(visible)==1 else 'Both eye cameras look'
+            self.quality_text.configure(text=subject+' hazy. Check the headset fit and camera window'+('s.' if len(visible)>1 else '.'))
+            self.quality_notice.grid()
+        else:
+            self.quality_notice.grid_remove()
+
+    def refresh_eye_camera(self):
+        if self.eyes or self.face or self.closing:
+            return
+        error=None
+        try:
+            devices=cameras()
+        except (OSError,ImportError,RuntimeError) as exc:
+            devices=[]
+            error=f'Could not list eye cameras. {exc}'
+        self.eye_devices=devices
+        self.camera_picker.configure(values=[f'{d.name} ({d.index})' for d in devices])
+        self.eye_device=find_camera(devices,self.camera_preference)
+        if self.eye_device:
+            self.camera_picker.current(devices.index(self.eye_device))
+            self.remember_eye_camera(self.eye_device)
+        else:
+            self.camera_picker.set(f"{self.camera_preference['name']} unavailable")
+        self.update_preview('eyes')
+        if error:
+            self.status.set(error)
+
+    def remember_eye_camera(self,device):
+        selected=identity(device)
+        if selected!=self.camera_preference or not self.camera_preference_path.is_file():
+            self.camera_preference=selected
+            try:
+                save_camera_data(self.camera_preference_path,selected)
+            except OSError as error:
+                self.status.set(f'Could not remember this eye camera. {error}')
+
+    def select_eye_camera(self,event=None):
+        index=self.camera_picker.current()
+        if self.eyes or self.face or index<0:
+            return
+        selected=self.eye_devices[index]
+        if find_camera(self.eye_devices,identity(selected)) is None:
+            self.status.set('These cameras have the same name and no unique device path. Connect only the one you want, then refresh.')
+            self.refresh_eye_camera()
+            return
+        self.eye_device=selected
+        self.remember_eye_camera(selected)
+        self.update_preview('eyes')
+
+    def release_preview(self, kind):
+        entry = self.camera_previews.get(kind)
+        if entry is None:
+            return
+        entry[1].stop()
+        del self.camera_previews[kind]
+        if kind == 'eyes':
+            self.clear_image('eye_camera',self.eye_camera,'Eye cameras stopped')
+        else:
+            self.clear_image('face',self.face_preview,'Mouth camera stopped')
+
+    def prepare_preview(self, kind, *, retry=False):
+        """Keep one reader per selected device, including during handoff to tracking."""
+        if kind == 'eyes':
+            device=self.eye_device if self.use_eyes.get() else None
+            source=(device.name,device.path or '') if device else None
+        else:
+            source = self.face_profile['camera_address'] if self.use_face.get() else None
+            source = source or None
+        entry = self.camera_previews.get(kind)
+        if entry and entry[0] == source and not (retry and entry[1].error):
+            return
+        self.release_preview(kind)
+        if source is None:
+            if kind=='eyes' and self.use_eyes.get():
+                self.clear_image('eye_camera',self.eye_camera,'Eye camera missing. Connect it and click Refresh, or choose a camera above.')
+            return
+        if kind == 'eyes':
+            config=copy.deepcopy(self.eye_config)
+            config['camera'].update(index=device.index,device=identity(device))
+            worker=LivePipeline(config,self.settings)
+        else:
+            worker=FaceCapture(self.face_profile,self.profile_path.parent)
+        self.camera_previews[kind]=(source,worker)
+        try:
+            worker.start_preview()
+        except RuntimeError:
+            self.release_preview(kind)
+            raise
+
+    def update_preview(self, kind):
+        if self.closing or self.eyes or self.face:
+            return
+        try:
+            self.prepare_preview(kind)
+        except (OSError,RuntimeError,ValueError,tk.TclError) as error:
+            self.status.set(f'Could not change camera preview. {error}')
+
+    def show_camera_preview(self, kind):
+        entry=self.camera_previews.get(kind)
+        if entry is None:
+            return None
+        worker=entry[1]
+        if kind == 'eyes':
+            key,widget,state,label='eye_camera',self.eye_camera,self.eye_state,'Eye cameras'
+        else:
+            key,widget,state,label='face',self.face_preview,self.face_state,'Mouth camera'
+        with worker.lock:
+            slot=worker.slot
+        if worker.error or slot is None:
+            message = str(worker.error) if worker.error else 'Waiting for frames'
+            state.set(f'{label} unavailable' if worker.error else f'{label} waiting')
+            if key in self.photos or widget.cget('text') != message:
+                self.clear_image(key,widget,message)
+            return None
+        state.set('Eye preview' if kind=='eyes' else 'Mouth preview')
+        raw=slot[2]
+        image=raw if kind=='eyes' else transform(raw,self.face_profile['camera_transform'])
+        self.show_image(key,widget,image)
+        return raw
+
     def start(self):
         starting_session=not self.eyes and not self.face
         try:
@@ -526,20 +716,26 @@ class DesktopApp:
             if self.use_face.get() and self.face is None:
                 if not self.serial.get().strip():raise ValueError('Choose a mouth camera or COM port on the Tracking page.')
             warnings=[]
+            if self.use_eyes.get() and not self.eye_device:
+                raise ValueError('Choose an available eye camera, or clear Eyes for mouth-only tracking.')
             if starting_session and (self.use_eyes.get() or self.use_face.get()):
                 try:self.diagnostics.start(*self.settings.snapshot())
                 except OSError as error:warnings.append(f'Could not start diagnostics. {error}')
             if self.use_eyes.get() and self.eyes is None:
+                self.dismissed_warnings.clear()
                 self.performance['eyes']=(time.perf_counter(),0,0.)
-                config=copy.deepcopy(self.eye_config);config['camera']['index']=self.eye_index.get()
                 if self.speech is None:
                     try:self.speech=Speech(True)
                     except (OSError,RuntimeError) as error:warnings.append(f'Voice guidance unavailable. {error}')
-                self.eyes=LivePipeline(config,self.settings)
+                self.prepare_preview('eyes',retry=True)
+                _,self.eyes=self.camera_previews.pop('eyes')
                 self.eyes.start();self.last_prompt=None
             if self.use_face.get() and self.face is None:
                 self.performance['face']=(time.perf_counter(),0,0.)
-                self.face=FaceCapture(self.face_profile,self.profile_path.parent);self.face.start()
+                self.prepare_preview('face',retry=True)
+                _,self.face=self.camera_previews.pop('face')
+                self.face.profile=self.face_profile
+                self.face.start()
             if self.eyes or self.face:
                 self.eyes_toggle.configure(state='disabled');self.face_toggle.configure(state='disabled')
                 if self.face:self.face_camera_picker.configure(state='disabled')
@@ -558,6 +754,9 @@ class DesktopApp:
         had_workers=bool(self.eyes or self.face)
         try:self.stop_output()
         except Exception as error:errors.append(str(error))
+        for kind in tuple(self.camera_previews):
+            try:self.release_preview(kind)
+            except Exception as error:errors.append(str(error))
         for attribute,kind in [('eyes','eye'),('face','face')]:
             worker=getattr(self,attribute)
             if worker:
@@ -605,10 +804,10 @@ class DesktopApp:
         _, config = self.settings.snapshot()
         channels = ('closure_left', 'closure_right', *EXPRESSION_CHANNELS)
         self.lid_tune_start_ranges = {
-            name: {key: config['channels'][name][key] for key in ('input_min', 'input_max')}
+            name: {key: config['channels'][name].get(key) for key in ('input_min', 'input_max','squint_midpoint')}
             for name in channels}
         self.eyes.lid_tune_requested.set()
-        self.status.set('Follow the voice prompts for about 31 seconds.')
+        self.status.set('Follow the prompts for about 52 seconds. Wink once at each tone.')
 
     def apply_range_tune(self, suggestions):
         original = self.lid_tune_start_ranges
@@ -616,14 +815,16 @@ class DesktopApp:
         if original is None:
             return
         _, config = self.settings.snapshot()
-        applied, uncertain = [], []
+        applied, uncertain, unclear_winks = [], [], []
         for name, suggestion in suggestions.items():
             channel = config['channels'][name]
-            if name not in original or any(channel[key] != value for key, value in original[name].items()):
+            if name not in original or any(channel.get(key) != value for key, value in original[name].items()):
                 continue
             if suggestion is None:
                 uncertain.append(CHANNELS[name][0])
                 continue
+            if name.startswith('closure_') and 'input_max' not in suggestion:
+                unclear_winks.append(name.removeprefix('closure_'))
             channel.update(suggestion)
             applied.append(name)
         if applied:
@@ -639,6 +840,8 @@ class DesktopApp:
                 message = f'Applied {len(applied)} ranges. Profile save could not finish. {error}'
         if uncertain:
             message += ' Insufficient separation for ' + ', '.join(uncertain) + '.'
+        if unclear_winks:
+            message += ' Unclear wink. Kept the full-closure limit for ' + ' and '.join(unclear_winks) + '.'
         self.status.set(message)
 
     def refresh_eye_profiles(self):
@@ -734,19 +937,21 @@ class DesktopApp:
         self.bridge_toggle.configure(state='normal')
 
     def output_ready(self):
-        packet=self.get_eye() if self.eyes else self.get_face()
+        packet=self.get_eye() if self.eyes and not self.eyes.error else self.get_face()
         return bool(packet and packet.get('active',True) and time.perf_counter()-packet['timestamp']<=.25)
 
     def get_eye(self):
-        if not self.eyes or self.eyes.error:return None
-        with self.eyes.lock:
-            packet=self.eyes.latest
-            if self.eyes.calibrated and not self.eyes.reset_event.is_set() and packet and packet['phase']=='live':
+        eyes = self.eyes
+        if not eyes or eyes.error:return None
+        with eyes.lock:
+            packet=eyes.latest
+            if eyes.calibrated and not eyes.reset_event.is_set() and packet and packet['phase']=='live':
                 return packet
 
     def get_face(self):
-        if not self.face or self.face.error:return None
-        with self.face.lock:return self.face.latest
+        face = self.face
+        if not face or face.error:return None
+        with face.lock:return None if face.stalled else face.latest
 
     def clear_image(self,key,widget,text):
         widget.configure(image='',text=text)
@@ -770,12 +975,15 @@ class DesktopApp:
 
     def poll(self):
         if self.closing:return
+        warnings=()
         if self.eyes:
             self.eye_state.set('Eye camera error' if self.eyes.error else f"Eyes {self.fps('eyes',self.eyes.stats['processed']):.0f} FPS")
             if self.eyes.error:self.status.set('Eye tracking: '+self.eyes.error)
             prompt = self.eyes.prompt
             if prompt:
-                self.eye_instruction.set(prompt)
+                packet=self.eyes.latest
+                waiting=packet and packet['phase']=='neutral_retry'
+                self.eye_instruction.set('Waiting for a gaze center. Look straight ahead with both eyes open.' if waiting else prompt)
                 if self.speech and self.last_prompt != prompt:
                     if self.mouth_training.capture_started is None:
                         self.speech.say(prompt)
@@ -786,20 +994,45 @@ class DesktopApp:
                 eye_preview=self.eyes.face
                 lid_tune_result=self.eyes.lid_tune_result
                 self.eyes.lid_tune_result=None
+                packet=self.eyes.latest
+                if packet and not self.eyes.error and packet['active'] and time.perf_counter()-packet['timestamp']<=.5:
+                    warnings=packet.get('camera_warnings',())
+            if hasattr(self,'lid_check_text'):
+                attempts=self.eyes.stats['calibrations']
+                refs=attempts[-1].get('lid_references',{}) if attempts else {}
+                missed=[eye for eye,reference in refs.items() if reference is None]
+                self.lid_check_text.set(('Repeat eye calibration to tune the '+ ' and '.join(missed)+' eyelid.'
+                                         if missed else 'Squint and both blinks sampled for each eye.') if refs else '')
             if lid_tune_result is not None:self.apply_range_tune(lid_tune_result)
             if camera_frame is not None:self.show_image('eye_camera',self.eye_camera,camera_frame)
             if eye_preview is not None:self.show_image('eyes',self.eye_preview,eye_preview)
         else:
             self.lid_tune_start_ranges = None
-            self.eye_state.set('Eyes stopped')
+            if hasattr(self,'lid_check_text'):self.lid_check_text.set('')
+            if 'eyes' in self.camera_previews:self.show_camera_preview('eyes')
+            else:self.eye_state.set('Eyes stopped')
+        self.show_camera_warnings(warnings)
         face=self.get_face()
+        source_frame=face.get('source_frame') if face else None
+        if 'face' in self.camera_previews:
+            source_frame=self.show_camera_preview('face')
+        if self.framing:
+            if self.framing.window.winfo_exists():
+                self.framing.draw(source_frame,self.face_profile['camera_transform'])
+            else:
+                self.framing=None
         self.mouth_training.tick(face)
         capture_state='disabled' if self.mouth_training.capture_started is not None else '!disabled'
         for field in self.face_transform_widgets:field.state([capture_state])
         if self.face:
-            self.face_state.set('Mouth camera error' if self.face.error else f"Mouth {self.fps('face',self.face.stats['processed']):.0f} FPS")
+            if self.face.stalled and not self.face.error:
+                self.face_state.set('Mouth camera stalled')
+                if 'face' in self.preview_frames:
+                    self.clear_image('face',self.face_preview,'Waiting for mouth camera frames')
+            else:
+                self.face_state.set('Mouth camera error' if self.face.error else f"Mouth {self.fps('face',self.face.stats['processed']):.0f} FPS")
             if self.face.error:self.status.set('Face tracking: '+self.face.error)
-        else:self.face_state.set('Mouth stopped')
+        elif 'face' not in self.camera_previews:self.face_state.set('Mouth stopped')
         if face:self.show_image('face',self.face_preview,face['preview'])
         if self.mouth_controls and self.mouth_controls.winfo_viewable():
             for name in self.face_tree.get_children():
@@ -807,11 +1040,13 @@ class DesktopApp:
                 self.face_tree.item(name,values=values)
         if self.auto_output_pending and self.output_ready():self.start_output()
         tracking=bool(self.eyes or self.face)
+        self.camera_picker.configure(state='disabled' if tracking else 'readonly')
+        self.refresh_camera_button.state(['disabled' if tracking else '!disabled'])
         self.track_button.configure(text='Stop tracking' if tracking else 'Start tracking',
                                     command=self.stop if tracking else self.start,
                                     style='TButton' if tracking else 'Accent.TButton')
         if self.output and not self.output.error:
-            self.output_state.set('Output starting' if self.output.state in ('Stopped','Starting output') else 'VRChat output active')
+            self.output_state.set(self.output.headline)
             self.output_detail.set(self.output.bridge_status)
             self.output_button.configure(text='Pause output',command=self.stop_output,state='normal')
         else:
@@ -838,6 +1073,8 @@ class DesktopApp:
         if self.closing:return
         self.closing=True
         try:
+            if self.framing and self.framing.window.winfo_exists():
+                self.framing.close()
             try:self.mouth_training.cancel()
             finally:self.stop()
         finally:
@@ -855,7 +1092,8 @@ def main():
     args=parser.parse_args()
     if args.bigscreen_bin and args.lid_model != 'current':
         parser.error('--bigscreen-bin cannot be combined with an experimental lid model')
-    app=DesktopApp(args.lid_model,args.cross_reference,args.wide_reference,args.bigscreen_bin)
+    app=DesktopApp(args.lid_model,args.cross_reference,args.wide_reference,args.bigscreen_bin,
+                   preview_on_start=args.seconds is None)
     if args.seconds:app.root.after(round(args.seconds*1000),app.close)
     app.root.mainloop()
 

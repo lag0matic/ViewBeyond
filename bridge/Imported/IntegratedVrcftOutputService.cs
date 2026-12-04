@@ -54,14 +54,16 @@ public sealed class IntegratedVrcftOutputService(
                     try
                     {
                         await RefreshAvatar();
-                        UnifiedLibManager.SetEmbeddedTrackingState(_adapter.EyesActive, _adapter.FaceActive);
+                        var eyesActive = _adapter.EyesActive;
+                        var faceActive = _adapter.FaceActive;
+                        UnifiedLibManager.SetEmbeddedTrackingState(eyesActive, faceActive);
                         if (_fullFaceTracking && _socket != null && _avatarSignature != null)
                         {
                             // Only an explicit live avatar capability selects this path. Do not send
                             // legacy/native-eye messages alongside it; those would drive the same face twice.
                             var data = MutatePreservingEyeControls();
-                            var pupil = _adapter.EyesActive ? PupilAvatarOutput.FreshSample(PupilPreviewSource.Now) : null;
-                            var length = FullFaceOscEncoder.Encode(data, _sendBuffer, pupil);
+                            var pupil = PupilAvatarOutput.FreshSample(PupilPreviewSource.Now);
+                            var length = FullFaceOscEncoder.Encode(data, _sendBuffer, pupil, eyesActive, faceActive);
                             await _socket.SendAsync(_sendBuffer.AsMemory(0, length), SocketFlags.None, stoppingToken);
                         }
                         else

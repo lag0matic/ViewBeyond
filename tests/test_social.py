@@ -12,6 +12,31 @@ def sample(t,left=25,right=-25):
 
 
 class SocialTests(unittest.TestCase):
+    def test_partial_strength_preserves_blink_and_independent_squint_signal(self):
+        def gesture(strength):
+            store = SettingsStore()
+            config = defaults()
+            config['partial_closure_strength'] = strength
+            for eye in ('left', 'right'):
+                config['channels']['squint_'+eye]['mode'] = 'off'
+            store.replace(config)
+            social = SocialOutputs(settings_store=store)
+            frames = []
+            for index, score in enumerate((0., .6, .8, .999, 1., 0.)):
+                reading = sample(index / 90)
+                for eye in reading['eyes'].values():
+                    eye.update(continuous_lid=True, fully_closed_score=score)
+                frames.append(social.update(reading)['eyes']['right'])
+            return frames
+
+        base, light = gesture(1.), gesture(.45)
+        for before, after in zip(base, light):
+            self.assertEqual(before['squint'], after['squint'])
+        self.assertAlmostEqual(1.-light[1]['opening'], .45*(1.-base[1]['opening']))
+        self.assertGreater(light[2]['opening'], base[2]['opening'])
+        for index in (0, 3, 4, 5):
+            self.assertEqual(light[index]['opening'], base[index]['opening'])
+
     def test_gentler_curve_keeps_high_squints_open_and_full_blinks_immediate(self):
         config=defaults()
         for eye in ('left','right'):

@@ -26,6 +26,8 @@ from .preview_calibration import PreviewCalibration
 from .control_filters import SettingsStore
 from .acquisition_runtime import AcquisitionLids
 from .lid_range_calibration import EyeRangeCalibration
+from .eye_camera import cameras, find_camera
+from .camera_quality import EyeCameraQuality, reference_file
 
 
 BROW_LOWER_MODEL = ROOT/'outputs/brow-lower-specific-20261110/candidate.json'
@@ -57,10 +59,18 @@ class LivePipeline:
                       'camera_images_saved': False, 'camera_released': True,'calibration_attempts':0,'calibrations':[],'trace_frames_overwritten':0}
         self.threads = [threading.Thread(target=f, daemon=True) for f in (self.read, self.process)]
 
+    def start_preview(self):
+        self.threads[0].start()
+
     def start(self):
         try:
-            for thread in self.threads:
-                thread.start()
+            if self.threads[0].ident is None:
+                self.start_preview()
+            else:
+                with self.lock:
+                    self.slot = None
+                    self.stats['read'] = 0
+            self.threads[1].start()
         except RuntimeError:
             self.stop_event.set()
             raise
@@ -69,7 +79,13 @@ class LivePipeline:
         camera = None
         try:
             c = self.config['camera']
-            camera = cv2.VideoCapture(c['index'], cv2.CAP_DSHOW)
+            index = c['index']
+            if c.get('device'):
+                device = find_camera(cameras(), c['device'])
+                if device is None:
+                    raise RuntimeError('Eye camera missing. Refresh the camera list on the Tracking page.')
+                index = device.index
+            camera = cv2.VideoCapture(index, cv2.CAP_DSHOW)
             if not camera.isOpened():
                 raise RuntimeError('Camera unavailable; check Beyond eye tracking is disabled')
             self.stats['camera_released'] = False
@@ -127,8 +143,11 @@ class LivePipeline:
             lids = LidExpressions(lid_directory,base) if candidate is None and bigscreen is None else None
             self.stats['lid_model_directory']=str(self.config['acquisition_lid_candidate']) if candidate is not None else str(lid_directory)
             calibration_options={'cross_reference':self.config.get('cross_reference','existing'),'wide_reference':self.config.get('wide_reference','strict')}
+            quality=None
             if bigscreen is not None:
                 calibration_options['continuous_convergence'] = True
+                if self.config['camera'].get('device'):
+                    quality=EyeCameraQuality(reference_file(ROOT/'data/eyes',self.config['camera']))
             self.stats['calibration_variants']=calibration_options.copy()
             reference_samples = []
             start = None
@@ -162,18 +181,23 @@ class LivePipeline:
                         social = SocialOutputs(settings_store=self.settings_store)
                         if candidate is not None:candidate.neutral.reset()
                         if bigscreen is not None:bigscreen.reset()
+                        if quality is not None:quality.reset_fit()
                         lid_tune = None
                         self.lid_tune_requested.clear()
                         self.reset_event.clear()
                     elapsed = timestamp-start
                     tracking = (bigscreen.update(gray, timestamp, elapsed, self.active) if bigscreen is not None
                                 else tracker.update(gray, timestamp, active=self.active))
+                    if bigscreen is not None:
+                        elapsed = bigscreen.calibration_elapsed(elapsed)
                     features = expressions.features(tracker.last_images, tracker.last_encoded)
                     # Match the initial neutral window used to train the centered model.
                     # Freeze it once ready; held expressions never adapt the reference.
-                    if 2.7 <= elapsed <= 7.7 and self.active:
+                    sample_center = bigscreen.sampled_center if bigscreen is not None else (2.7 <= elapsed <= 7.7 and self.active)
+                    if sample_center:
                         reference_samples.append(features[0].copy())
-                    if elapsed > 7.7 and reference_samples:
+                    center_ready = bigscreen.reference is not None if bigscreen is not None else elapsed > 7.7
+                    if center_ready and reference_samples:
                         if len(reference_samples) >= 20:
                             expressions.calibrate(reference_samples)
                         reference_samples.clear()
@@ -185,17 +209,26 @@ class LivePipeline:
                         candidate_brow_lower = float(expressions.predict_brow_lower_candidate(features)[0])
                         intent['brow_lower'] = candidate_brow_lower
                         brow_lower_source = 'candidate'
-                    phase,prompt = calibration.update(elapsed,features,self.active)
+                    stock_closure = ([tracking['eyes'][eye]['fully_closed_score'] for eye in ('left','right')]
+                                     if bigscreen is not None else None)
+                    valid_pose = self.active and (bigscreen is None or elapsed >= 8 or bigscreen.sampled_center)
+                    phase,prompt = calibration.update(elapsed,features,valid_pose,stock_closure)
+                    if bigscreen is not None and bigscreen.retry_center and phase=='neutral':
+                        phase,prompt = 'neutral_retry','Relax. Look ahead.'
+                    if quality is not None:
+                        quality.update(timestamp,gray,stock_closure,neutral=sample_center,live=phase=='live' and lid_tune is None,
+                                       active=self.active and time.perf_counter()-timestamp<=.5)
                     attempt=self.stats['calibrations'][-1]
                     if calibration.complete and attempt['status']=='in_progress':
-                        attempt.update(status='complete',cross_accepted=calibration.accepted,cross_reason=calibration.reason,
+                        attempt.update(status='complete',lid_references=calibration.lid_references,
+                                       cross_accepted=calibration.accepted,cross_reason=calibration.reason,
                                        cross_quality=calibration.cross.quality,wide_accepted=calibration.wide.accepted.copy(),
                                        shadow_cross_kind=calibration.shadow_cross_kind,shadow_cross_accepted=calibration.shadow_cross_accepted,
                                        shadow_cross_reason=calibration.shadow_cross_reason,shadow_cross_quality=calibration.shadow_cross.quality,
                                        wide_reasons=calibration.wide.reasons.copy(),wide_quality=[m.quality for m in calibration.wide.eyes])
                     gap_values=None
                     if bigscreen is not None:
-                        closure=np.array([[tracking['eyes'][eye]['fully_closed_score'] for eye in ('left','right')]])
+                        closure=np.array([stock_closure])
                         squint=np.zeros(2)
                         lid_intent={'wink_left':0.,'wink_right':0.,'blink':0.}
                     elif candidate is not None:
@@ -215,7 +248,9 @@ class LivePipeline:
                                                       lid_close_threshold=lids.model['close_threshold'],lid_reopen_threshold=lids.model['reopen_threshold'])
                     wide = calibration.wide.predict(features)[0]
                     if bigscreen is not None and self.lid_tune_requested.is_set():
-                        lid_tune = EyeRangeCalibration(timestamp)
+                        channels = self.settings_store.snapshot()[1]['channels']
+                        limits = {key:channels[key]['input_max'] for key in ('closure_left','closure_right')}
+                        lid_tune = EyeRangeCalibration(timestamp,calibration.lid_references,limits)
                         self.lid_tune_requested.clear()
                     if lid_tune is not None:
                         scores = dict(closure_left=closure[0,0], closure_right=closure[0,1],
@@ -291,6 +326,7 @@ class LivePipeline:
                         self.prompt = prompt
                         self.face, self.face_time = face, timestamp
                         self.latest={'timestamp':timestamp,'avatar':avatar,'phase':phase,
+                                     'camera_warnings':quality.warnings() if quality is not None else (),
                                      'squint':squint.tolist(),'active':self.active}
                         self.stats['processed'] += 1
         except Exception as error:

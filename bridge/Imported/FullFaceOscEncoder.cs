@@ -17,6 +17,10 @@ public static class FullFaceOscEncoder
     public const int PacketLength = 132;
 
     public static int Encode(UnifiedTrackingData data, Span<byte> packet, float? pupil = null)
+        => Encode(data, packet, pupil, eyesActive:true, faceActive:true);
+
+    public static int Encode(UnifiedTrackingData data, Span<byte> packet, float? pupil,
+                             bool eyesActive, bool faceActive)
     {
         if (packet.Length < PacketLength) throw new ArgumentException("OSC packet buffer is too small", nameof(packet));
         packet = packet[..PacketLength];
@@ -45,6 +49,11 @@ public static class FullFaceOscEncoder
         }
         for (var index = 0; index < 88; index++)
             bytes[14 + index] = index < data.Shapes.Length ? Quantize(data.Shapes[index].Weight) : (byte)0;
+        // Native keys 0–25 cover gaze, lids, pupils and brows.
+        // Mask the outgoing copy so the live adapter's data stays intact.
+        const int firstMouthCameraKey = 26;
+        if (!eyesActive) bytes[..firstMouthCameraKey].Clear();
+        if (!faceActive) bytes[firstMouthCameraKey..].Clear();
         return PacketLength;
     }
 

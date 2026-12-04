@@ -65,6 +65,12 @@ internal static class AdapterCheck
             FullFaceOscEncoder.Encode(shaped,packet,PupilAvatarOutput.FreshSample(global::Baballonia.PupilPreviewSource.Now+1));
             if(packet.AsSpan(p+10,4).IndexOfAnyExcept((byte)0)>=0)
                 throw new Exception("Stale pupil data was sent");
+            FullFaceOscEncoder.Encode(shaped,packet,.85f,eyesActive:false,faceActive:true);
+            if(packet.AsSpan(p,26).IndexOfAnyExcept((byte)0)>=0 || packet[p+36]!=79)
+                throw new Exception("Stale eye feed affected native eye or jaw output");
+            FullFaceOscEncoder.Encode(shaped,packet,.85f,eyesActive:true,faceActive:false);
+            if(packet.AsSpan(p+26,76).IndexOfAnyExcept((byte)0)>=0 || packet[p+9]==0 || packet[p+10]!=178)
+                throw new Exception("Stale mouth feed affected native mouth or eye output");
             Console.WriteLine("ADAPTER_TEST_OK: loopback-only face/gaze/brow/pupil OSC mapping and native packet encoding.");
         }
         finally { adapter.Teardown(); }

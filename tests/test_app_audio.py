@@ -40,15 +40,18 @@ class AppAudioTests(unittest.TestCase):
             for wide in ([False,False],[False,True],[True,False],[True,True]):
                 calibration=PreviewCalibration.__new__(PreviewCalibration)
                 calibration.complete=True;calibration.accepted=crossed;calibration.wide=SimpleNamespace(accepted=wide)
-                _,prompt=calibration.update(46.,None)
+                _,prompt=calibration.update(60.,None)
                 for eyes in ('','left','right','left and right'):
                     combined=prompt+(' Squint range is unavailable for the '+eyes+' eye. Relax and repeat eye calibration.' if eyes else '')
                     parts=resolve_prompt(combined,catalog)
                     self.assertIsNotNone(parts)
                     self.assertEqual(' '.join(parts),combined)
 
-    def test_calibration_duration_is_unchanged_and_repeated_cross_prohibitions_removed(self):
-        self.assertEqual([(s[0],s[1]) for s in PreviewCalibration.stages],[(0,8),(8,14.5),(14.5,21),(21,27.5),(27.5,34),(34,40.5),(40.5,45)])
+    def test_calibration_separates_quick_blinks_with_a_distinct_cue_each_time(self):
+        for stages in (PreviewCalibration.stages,PreviewCalibration.bigscreen_stages):
+            self.assertEqual([stage[2] for stage in stages[3:8]],['squint','lid_rest','blink_guide','blink_1','blink_2'])
+            self.assertNotEqual(stages[6][3],stages[7][3])
+            self.assertTrue(all(a[1]==b[0] for a,b in zip(stages,stages[1:])))
         prompts=[s[3].lower() for s in PreviewCalibration.stages]
         self.assertFalse(any('uncrossed' in p or 'do not cross' in p for p in prompts))
         self.assertEqual(sum('cross' in p for p in prompts),1)

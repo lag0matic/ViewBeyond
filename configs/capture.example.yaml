@@ -1,0 +1,46 @@
+seed: 42
+audio:
+  speech_rate: -2
+camera:
+  index: 0
+  expected_name: Bigeye
+  width: 800
+  height: 400
+  fps: 90
+  left_half_eye: left
+  png_compression: 1
+  queue_frames: 128
+  failure_limit: 10
+  minimum_free_gb: 12
+render:
+  eye_width: 768
+  eye_height: 768
+  mirror_width: 1100
+  mirror_height: 650
+  desktop_fps: 60
+  target_distance_m: 2.0
+  dot_radius_deg: 0.35
+  neutral_gray: 48
+  text_gray: 210
+  target_bgr: [80, 220, 160]
+protocol:
+  prepare_seconds: 5
+  transition_seconds: 3
+  fixation_exclude_seconds: 0.30
+  fixation_hold_seconds: 1.6
+  grid_yaw_deg: [-22, -11, 0, 11, 22]
+  grid_pitch_deg: [-16, -8, 0, 8, 16]
+  pursuit_seconds: 12
+  saccade_hold_seconds: 1.0
+  saccade_repeats: 12
+  vor_seconds: 18
+  pose_hold_seconds: 6
+  pose_ramp_seconds: 1
+  pose_repeats: 2
+  dark_adaptation_seconds: 45
+  pupil_step_seconds: 7
+  pupil_ramp_seconds: 12
+  pupil_levels: [8, 64, 180, 8]
+  pupil_yaws_deg: [0, -15, 15]
+  freeform_seconds: 25
+  synthetic_fps: 30

@@ -1,15 +1,10 @@
 """Local Bigscreen v6 inference on a caller-owned pair of grayscale eye images."""
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 
-from .common import config_hash
+from .bigscreen_files import DRIVER_SHA256, MODEL_SHA256, driver_files
 from .dataset import eye_images
-
-
-DRIVER_SHA256 = 'a7955bba504c3ecee2ea09485a63adfd70ba4fe1793340319d4f19f5263784c3'
-MODEL_SHA256 = '0327ae4800af1d14d42c47f8a063ceb91a5ba48bde5d01b60c9cdab713fe7c11'
 
 
 @dataclass(frozen=True)
@@ -30,12 +25,8 @@ class BigscreenBackend:
         import onnxruntime as ort
         import pefile
 
-        bin_dir = Path(bin_dir)
-        exe = bin_dir / 'BeyondHID.exe'
-        models = list(bin_dir.rglob('et-generic-v6-dml.model'))
-        if (len(models) != 1 or config_hash(exe) != DRIVER_SHA256
-                or config_hash(models[0]) != MODEL_SHA256):
-            raise ValueError('Bigscreen installation differs from the locally inspected v6 build')
+        exe, model = driver_files(bin_dir)
+        self.model_path = model
         pe = pefile.PE(str(exe), fast_load=True)
         try:
             mask = (pe.get_data(0x1A94C8, 11) + bytes((0x48, 0x49))
@@ -44,7 +35,7 @@ class BigscreenBackend:
                 np.frombuffer(pe.get_data(offset, 56), '<f4') for offset in (0x18FDA8, 0x18FDE0)])
         finally:
             pe.close()
-        encrypted = np.frombuffer(models[0].read_bytes(), np.uint8)
+        encrypted = np.frombuffer(model.read_bytes(), np.uint8)
         payload = np.bitwise_xor(encrypted, np.resize(np.frombuffer(mask, np.uint8), encrypted.size))
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
@@ -52,7 +43,9 @@ class BigscreenBackend:
         self.session = ort.InferenceSession(payload.tobytes(), options, providers=list(providers))
         source, = self.session.get_inputs()
         target, = self.session.get_outputs()
-        if source.name != 'eye' or source.shape != [2, 1, 128, 128] or target.name != 'out':
+        batch = 'n' if model.name.endswith('-cpu.model') else 2
+        if (source.name != 'eye' or source.type != 'tensor(float)' or source.shape != [batch, 1, 128, 128]
+                or target.name != 'out' or target.type != 'tensor(float)' or target.shape != [batch, 13]):
             raise ValueError('Unexpected Bigscreen tensor contract')
 
     def predict(self, gray_pair):

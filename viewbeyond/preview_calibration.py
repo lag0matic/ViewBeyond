@@ -3,17 +3,20 @@ import numpy as np
 from .cross_calibration import CrossCalibration
 from .wide_eyes import PerFitWide
 from .angular_cross import AngularCross
+from .lid_range_calibration import BLINK_GUIDE, SQUINT_PROMPT, TONE_PROMPTS, StartupLids
 
 
 class PreviewCalibration:
     continuous_convergence = False
-    stages=[(0,8,'neutral','Relax your face and look ahead.'),
+    common_stages=[(0,8,'neutral','Relax your face and look ahead.'),
             (8,14.5,'gaze','Look around normally.'),
             (14.5,21,'brows','Lower your brows.'),
-            (21,27.5,'lids','Squint, blink, and relax.'),
-            (27.5,34,'wide','Widen your eyes and hold.'),
-            (34,40.5,'cross','Cross your eyes now, and hold.'),
-            (40.5,45,'recovery','Relax. Look ahead.')]
+            (21,27,'squint',SQUINT_PROMPT), (27,30.5,'lid_rest','Relax. Look ahead.'),
+            (30.5,36.5,'blink_guide',BLINK_GUIDE), (36.5,39,'blink_1',TONE_PROMPTS[0]),
+            (39,41.5,'blink_2',TONE_PROMPTS[1]), (41.5,48,'wide','Widen your eyes and hold.')]
+    bigscreen_stages = common_stages + [(48,52.5,'recovery','Relax. Look ahead.')]
+    stages = common_stages + [(48,54.5,'cross','Cross your eyes now, and hold.'),
+                              (54.5,59,'recovery','Relax. Look ahead.')]
 
     def __init__(self,scale,cross_reference='existing',wide_reference='strict',continuous_convergence=False):
         if cross_reference not in ['existing','directional'] or wide_reference not in ['strict','gap']:raise ValueError('Unknown calibration variant')
@@ -26,20 +29,29 @@ class PreviewCalibration:
         self.neutral=[];self.ordinary=[];self.positive=[];self.recovery=[]
         self.complete=False;self.accepted=False;self.reason=None
         self.continuous_convergence = continuous_convergence
+        self.lid_references = {}
         if continuous_convergence:
-            self.stages = self.stages[:-2] + [(34,38.5,'recovery','Relax. Look ahead.')]
+            self.stages = self.bigscreen_stages
+            self.startup_lids = StartupLids()
 
-    def update(self,elapsed,features,active=True):
+    def update(self,elapsed,features,active=True,closure=None):
         stage=next((s for s in self.stages if s[0]<=elapsed<s[1]),None)
         if stage:
             start,end,name,prompt=stage
-            if active and elapsed>=start+(2.7 if name=='neutral' else 2.) and elapsed<=end-.3:
-                group={'neutral':self.neutral,'gaze':self.ordinary,'brows':self.ordinary,'lids':self.ordinary,
+            settle = {'neutral':2.7,'squint':3.3,'blink_1':0.,'blink_2':0.}.get(name,2.)
+            margin = .15 if self.continuous_convergence else .3
+            if active and elapsed>=start+settle and elapsed<=end-margin:
+                if self.continuous_convergence and closure is not None:
+                    self.startup_lids.collect(name,elapsed-start,closure)
+                group={'neutral':self.neutral,'gaze':self.ordinary,'brows':self.ordinary,
+                       'squint':self.ordinary,'blink_1':self.ordinary,'blink_2':self.ordinary,
                        'wide':self.wide_samples,'cross':self.positive,'recovery':self.recovery}.get(name)
                 if group is not None:group.append(features[0].copy())
             return name,prompt
         if not self.complete:
             self.complete=True
+            if self.continuous_convergence:
+                self.lid_references = self.startup_lids.result()
             try:
                 if not self.continuous_convergence:
                     self.cross.fit(self.neutral,self.positive,self.ordinary+self.wide_samples)
