@@ -28,10 +28,12 @@ if ($BridgeDirectory) {
 
 Push-Location $project
 try {
+    python -c "from serial.tools import list_ports; import cv2_enumerate_cameras, pefile, onnx, onnxruntime"
+    if ($LASTEXITCODE -ne 0) { throw 'Install requirements-app.txt in the build environment before packaging.' }
     $exclude = @('IPython', 'matplotlib', 'scipy', 'pandas', 'transformers', 'torchaudio', 'torchvision', 'tensorboard')
     $options = foreach ($module in $exclude) { '--exclude-module'; $module }
     python -m PyInstaller --noconfirm --onedir --name ViewBeyond --contents-directory . --windowed `
-        --icon "$project/ViewBeyond.ico" --paths . --hidden-import onnx --collect-binaries onnxruntime --additional-hooks-dir "$project/tools/pyinstaller" `
+        --icon "$project/ViewBeyond.ico" --paths . --hidden-import serial.tools.list_ports_windows --hidden-import onnx --collect-binaries onnxruntime --additional-hooks-dir "$project/tools/pyinstaller" `
         --distpath "$build/dist" --workpath "$build/build" --specpath $build @options tools/viewbeyond_exe.py
     if ($LASTEXITCODE -ne 0) { throw 'ViewBeyond executable build failed.' }
     if (-not $BridgeDirectory) {
