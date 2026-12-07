@@ -10,18 +10,18 @@ from .common import ROOT
 
 
 POSES = (
-    ('smile', 'Smile', 'Make a comfortable smile with your lips together.'),
-    ('frown', 'Frown', 'Pull both mouth corners down gently.'),
-    ('pucker', 'Pucker', 'Bring your lips together and push them forward.'),
-    ('pucker_left', 'Pucker left', 'Pucker, then move your lips left with your jaw still.'),
-    ('pucker_right', 'Pucker right', 'Pucker, then move your lips right with your jaw still.'),
-    ('jaw_open', 'Open', 'Open partway and keep your tongue inside your mouth.'),
-    ('wide_mouth_tongue_in', 'Fully open', 'Open as wide as is comfortable. Keep your tongue inside.'),
-    ('tongue_out_open', 'Tongue out', 'Open comfortably and stick your tongue straight out.'),
+    ('smile', 'Smile', 'Smile with your lips together and hold.'),
+    ('frown', 'Frown', 'Turn both corners of your mouth down and hold.'),
+    ('pucker', 'Pucker', 'Pucker your lips straight forward and hold.'),
+    ('pucker_left', 'Pucker left', 'Keep your jaw still. Pucker to your left and hold.'),
+    ('pucker_right', 'Pucker right', 'Keep your jaw still. Pucker to your right and hold.'),
+    ('jaw_open', 'Open', 'Keep your tongue in. Open your mouth halfway and hold.'),
+    ('wide_mouth_tongue_in', 'Fully open', 'Keep your tongue in. Open comfortably wide and hold.'),
+    ('tongue_out_open', 'Tongue out', 'Open your mouth, stick your tongue straight out and hold.'),
 )
-PREPARE_SECONDS = 6
+TEXT_PREPARE_SECONDS = 4
+SETTLE_SECONDS = .35
 RECORD_SECONDS = 8
-HOLD_CUE = 'Hold that pose.'
 DONE_CUE = 'Capture complete. Relax your face.'
 MIN_FRAMES = 45
 TRAINER_PATH = ROOT/'third_party/baballonia_face/finetune_personal_face_model.py'

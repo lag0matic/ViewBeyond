@@ -2,7 +2,7 @@
 import numpy as np
 
 
-SQUINT_PROMPT = 'Make a moderate squint. Keep some opening.'
+SQUINT_PROMPT = 'Look ahead. Squint both eyes halfway and hold.'
 CLOSED_PROMPT = 'Close both eyes gently and hold until you hear relax.'
 BLINK_GUIDE = 'One quick blink with both eyes at each tone. Relax between cues.'
 LEFT_GUIDE = 'One quick left wink at each tone. Relax between cues.'

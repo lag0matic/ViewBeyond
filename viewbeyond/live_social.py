@@ -28,6 +28,7 @@ from .acquisition_runtime import AcquisitionLids
 from .lid_range_calibration import EyeRangeCalibration
 from .eye_camera import cameras, find_camera
 from .camera_quality import EyeCameraQuality, reference_file
+from .saved_fit import fit_identity, restore_fit, save_fit
 
 
 BROW_LOWER_MODEL = ROOT/'outputs/brow-lower-specific-20261110/candidate.json'
@@ -53,8 +54,9 @@ class LivePipeline:
         self.lid_tune_requested = threading.Event()
         self.lid_tune_result = None
         self.calibrated = False
+        self.fit_message = ''
         self.prompt = None
-        self.trace = deque(maxlen=20000)
+        self.trace = deque(maxlen=20000) if config.get('record_eye_trace') else None
         self.stats = {'read': 0, 'processed': 0, 'skipped': 0,
                       'camera_images_saved': False, 'camera_released': True,'calibration_attempts':0,'calibrations':[],'trace_frames_overwritten':0}
         self.threads = [threading.Thread(target=f, daemon=True) for f in (self.read, self.process)]
@@ -144,8 +146,12 @@ class LivePipeline:
             self.stats['lid_model_directory']=str(self.config['acquisition_lid_candidate']) if candidate is not None else str(lid_directory)
             calibration_options={'cross_reference':self.config.get('cross_reference','existing'),'wide_reference':self.config.get('wide_reference','strict')}
             quality=None
+            fit_path=self.config.get('fit_cache_path') if bigscreen is not None else None
             if bigscreen is not None:
                 calibration_options['continuous_convergence'] = True
+                if fit_path:
+                    provenance=json.loads((ROOT/'outputs/social-intent-model-v2-centered/provenance.json').read_text())
+                    identity=fit_identity(self.config['camera'],bigscreen.backend,provenance,calibration_options['wide_reference'])
                 if self.config['camera'].get('device'):
                     quality=EyeCameraQuality(reference_file(ROOT/'data/eyes',self.config['camera']))
             self.stats['calibration_variants']=calibration_options.copy()
@@ -167,6 +173,7 @@ class LivePipeline:
                     self.stats['skipped'] += sequence-last-1
                     last = sequence
                     if start is None or self.reset_event.is_set():
+                        reuse = start is None and not self.reset_event.is_set() and fit_path and self.config.get('reuse_fit')
                         start = timestamp
                         reference_samples = []
                         expressions.reference = None
@@ -174,14 +181,25 @@ class LivePipeline:
                             self.calibrated = False
                             self.latest = None
                         calibration = PreviewCalibration(expressions.cross.model['scale'],**calibration_options)
-                        self.stats['calibration_attempts'] += 1
                         if self.stats['calibrations'] and self.stats['calibrations'][-1]['status']=='in_progress':
                             self.stats['calibrations'][-1]['status']='interrupted'
-                        self.stats['calibrations'].append({'attempt':self.stats['calibration_attempts'],'status':'in_progress'})
                         social = SocialOutputs(settings_store=self.settings_store)
                         if candidate is not None:candidate.neutral.reset()
                         if bigscreen is not None:bigscreen.reset()
                         if quality is not None:quality.reset_fit()
+                        self.fit_message = ''
+                        if reuse:
+                            try:
+                                saved=restore_fit(fit_path,identity,bigscreen,expressions,calibration,social)
+                                self.fit_message=f"Using the fit saved {saved.astimezone():%d %b at %H:%M}."
+                                self.stats['calibrations'].append({'status':'reused','saved':saved.isoformat(),
+                                    'lid_references':calibration.lid_references,'wide_accepted':calibration.wide.accepted.copy()})
+                            except (OSError, ValueError, KeyError, IndexError, TypeError, OverflowError, RecursionError) as error:
+                                self.fit_message='No compatible saved fit. Follow the calibration prompts.'
+                                self.stats['fit_restore_error']=str(error)
+                        if not calibration.complete:
+                            self.stats['calibration_attempts'] += 1
+                            self.stats['calibrations'].append({'attempt':self.stats['calibration_attempts'],'status':'in_progress'})
                         lid_tune = None
                         self.lid_tune_requested.clear()
                         self.reset_event.clear()
@@ -226,6 +244,13 @@ class LivePipeline:
                                        shadow_cross_kind=calibration.shadow_cross_kind,shadow_cross_accepted=calibration.shadow_cross_accepted,
                                        shadow_cross_reason=calibration.shadow_cross_reason,shadow_cross_quality=calibration.shadow_cross.quality,
                                        wide_reasons=calibration.wide.reasons.copy(),wide_quality=[m.quality for m in calibration.wide.eyes])
+                        if fit_path:
+                            try:
+                                save_fit(fit_path,identity,bigscreen,expressions,calibration,social)
+                                self.fit_message='Current fit saved for the next start.'
+                            except (OSError, ValueError) as error:
+                                self.fit_message='Tracking is ready, but this fit could not be saved.'
+                                attempt['fit_save_error']=str(error)
                     gap_values=None
                     if bigscreen is not None:
                         closure=np.array([stock_closure])
@@ -289,33 +314,34 @@ class LivePipeline:
                         caption = 'Waiting for headset tracking / scene focus'
                     elif calibration.complete and not calibration.accepted and bigscreen is None:
                         caption='Cross reference not accepted - R: retry | C: visual comparison'
-                    if len(self.trace)==self.trace.maxlen:self.stats['trace_frames_overwritten']+=1
-                    self.trace.append({'elapsed':elapsed,'timestamp':timestamp,'phase':phase,'active':self.active,'cross_source':source,
-                                           'global_cross_score':raw_score,'personal_cross_score':personal_score,
-                                           'shadow_cross_score':shadow_cross_score,'shadow_cross_kind':calibration.shadow_cross_kind,
-                                           'cross_amount':avatar['cross_amount'],'squint':squint.tolist(),
-                                           'opening':[avatar['eyes'][e]['opening'] for e in ['left','right']],
-                                           'squint_output':[avatar['eyes'][e].get('squint',0.) for e in ['left','right']],
-                                           'closed_scores':[tracking['eyes'][e]['fully_closed_score'] for e in ['left','right']],
-                                           'model_openness':[tracking['eyes'][e]['original_openness'] for e in ['left','right']],
-                                           'lid_closed_scores':closure[0].tolist(),'lid_intent':lid_intent,
-                                           'apparent_gap_px':None if gap_values is None else gap_values.tolist(),
-                                           'gap_neutral_reference_px':None if candidate is None else candidate.neutral.reference,
-                                           'wink_isolation_active':avatar['wink_isolation_active'],
-                                           'controlled_closure':[social.controls.telemetry['closure_'+e]['output'] for e in ['left','right']],
-                                           'cross_detection_control':social.controls.telemetry.get('cross_detection',{}).copy(),
-                                           'relative_vergence_deg':tracking.get('relative_vergence_deg'),
-                                           'cross_ordinary_floor':min(1.,(calibration.cross.quality or {}).get('ordinary_maximum',1.)+.1),
-                                           'raw_gaze':[tracking['eyes'][e]['raw_gaze'] for e in ['left','right']],
-                                           'boundary_supported':[tracking['eyes'][e]['boundary_supported'] for e in ['left','right']],
-                                           'wide_raw':wide.tolist(),'wide_output':[avatar['eyes'][e]['wide'] for e in ['left','right']],
-                                           'brows':[avatar['brow_raise'],avatar['brow_lower']],
-                                           'brow_lower_raw':intent['brow_lower'],
-                                           'brow_lower_source':brow_lower_source,
-                                           'brow_lower_existing':existing_brow_lower,
-                                           'brow_lower_candidate':candidate_brow_lower,
-                                           'generation':self.stats['calibration_attempts']})
-                    self.trace[-1]['settings_revision']=social.controls.revision
+                    if self.trace is not None:
+                        if len(self.trace)==self.trace.maxlen:self.stats['trace_frames_overwritten']+=1
+                        self.trace.append({'elapsed':elapsed,'timestamp':timestamp,'phase':phase,'active':self.active,'cross_source':source,
+                                               'global_cross_score':raw_score,'personal_cross_score':personal_score,
+                                               'shadow_cross_score':shadow_cross_score,'shadow_cross_kind':calibration.shadow_cross_kind,
+                                               'cross_amount':avatar['cross_amount'],'squint':squint.tolist(),
+                                               'opening':[avatar['eyes'][e]['opening'] for e in ['left','right']],
+                                               'squint_output':[avatar['eyes'][e].get('squint',0.) for e in ['left','right']],
+                                               'closed_scores':[tracking['eyes'][e]['fully_closed_score'] for e in ['left','right']],
+                                               'model_openness':[tracking['eyes'][e]['original_openness'] for e in ['left','right']],
+                                               'lid_closed_scores':closure[0].tolist(),'lid_intent':lid_intent,
+                                               'apparent_gap_px':None if gap_values is None else gap_values.tolist(),
+                                               'gap_neutral_reference_px':None if candidate is None else candidate.neutral.reference,
+                                               'wink_isolation_active':avatar['wink_isolation_active'],
+                                               'controlled_closure':[social.controls.telemetry['closure_'+e]['output'] for e in ['left','right']],
+                                               'cross_detection_control':social.controls.telemetry.get('cross_detection',{}).copy(),
+                                               'relative_vergence_deg':tracking.get('relative_vergence_deg'),
+                                               'cross_ordinary_floor':min(1.,(calibration.cross.quality or {}).get('ordinary_maximum',1.)+.1),
+                                               'raw_gaze':[tracking['eyes'][e]['raw_gaze'] for e in ['left','right']],
+                                               'boundary_supported':[tracking['eyes'][e]['boundary_supported'] for e in ['left','right']],
+                                               'wide_raw':wide.tolist(),'wide_output':[avatar['eyes'][e]['wide'] for e in ['left','right']],
+                                               'brows':[avatar['brow_raise'],avatar['brow_lower']],
+                                               'brow_lower_raw':intent['brow_lower'],
+                                               'brow_lower_source':brow_lower_source,
+                                               'brow_lower_existing':existing_brow_lower,
+                                               'brow_lower_candidate':candidate_brow_lower,
+                                               'generation':self.stats['calibration_attempts']})
+                        self.trace[-1]['settings_revision']=social.controls.revision
                     self.stats.update(cross_reference_accepted=calibration.accepted,cross_reference_reason=calibration.reason,
                                       cross_reference_quality=calibration.cross.quality,
                                       wide_reference_accepted=calibration.wide.accepted.copy(),wide_reference_reasons=calibration.wide.reasons.copy(),
@@ -326,6 +352,7 @@ class LivePipeline:
                         self.prompt = prompt
                         self.face, self.face_time = face, timestamp
                         self.latest={'timestamp':timestamp,'avatar':avatar,'phase':phase,
+                                     'gaze_fresh':all(tracking['gaze'][eye]['fresh'] for eye in ('left','right')),
                                      'camera_warnings':quality.warnings() if quality is not None else (),
                                      'squint':squint.tolist(),'active':self.active}
                         self.stats['processed'] += 1
@@ -365,6 +392,7 @@ def main():
     if not openvr.isHmdPresent():
         parser.error('Start SteamVR first')
     config = load_config(ROOT/'configs/capture.yaml')
+    config['record_eye_trace'] = True  # The standalone preview writes its own diagnostic trace.
     mirror = vr = speech = pipeline = panel = None
     diagnostic = {'camera_images_saved': False, 'preview_started': False,'controls_at_start':settings.snapshot()[1]}
     output = ROOT/'outputs'/('live-social-'+utc_stamp())

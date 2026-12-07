@@ -38,6 +38,7 @@ Source: "{#Payload}\configs\capture.yaml"; DestDir: "{app}\configs"; Flags: only
 Source: "{#Payload}\BabbleConfig.json"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall
 
 [Icons]
+Name: "{group}\ViewBeyond getting started"; Filename: "{app}\Getting Started.txt"; Check: not IsPortable
 Name: "{group}\ViewBeyond"; Filename: "{app}\ViewBeyond.exe"; WorkingDir: "{app}"; Check: not IsPortable
 Name: "{group}\ViewBeyond model setup"; Filename: "{app}\ViewBeyond.exe"; Parameters: "--model-setup"; WorkingDir: "{app}"; Check: not IsPortable
 Name: "{userdesktop}\ViewBeyond"; Filename: "{app}\ViewBeyond.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsPortable

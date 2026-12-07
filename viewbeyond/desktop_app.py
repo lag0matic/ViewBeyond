@@ -5,7 +5,7 @@ from datetime import date
 from pathlib import Path
 from tkinter import filedialog,ttk
 import cv2
-from .common import ROOT,config_hash,load_config,json_write,utc_stamp
+from .common import ROOT,config_hash,load_config,json_write
 from .control_filters import CHANNELS, SettingsStore, validate as validate_controls
 from .lid_range_calibration import EXPRESSION_CHANNELS
 from .acquisition_runtime import candidate_control_profile
@@ -33,7 +33,7 @@ MOUTH_BASIC_CHANNELS = {
 
 
 class DesktopApp:
-    def __init__(self,lid_model='current',cross_reference='existing',wide_reference='strict',bigscreen_bin=None,*,preview_on_start=True):
+    def __init__(self,lid_model='current',cross_reference='existing',wide_reference='strict',bigscreen_bin=None,*,preview_on_start=True,eye_trace=False):
         face_folder = 'profile-bigscreen' if bigscreen_bin else 'profile'
         self.profile_path=ROOT/'data/face'/face_folder/'profile.json'
         self.face_profile=validate_profile(json.loads(self.profile_path.read_text()))
@@ -42,12 +42,19 @@ class DesktopApp:
         self.legacy_share_build = self.share_build and not BUNDLED_BRIDGE.is_file()
         self.face_model_label = 'Stock Babble face model' if self.face_profile['model'] == 'faceModel.onnx' else 'Personal face model'
         self.eye_config=load_config(ROOT/'configs/capture.yaml')
+        self.eye_config['record_eye_trace']=eye_trace
         profile_name = 'controls-bigscreen.json' if bigscreen_bin else (
             'controls-acquisition.json' if lid_model == 'acquisition' else 'controls.json')
         profile_path = ROOT/'configs'/profile_name
         self.settings=SettingsStore(profile_path)
         if bigscreen_bin:
             self.eye_config['bigscreen_bin'] = str(bigscreen_bin)
+            self.eye_config['fit_cache_path'] = ROOT/'data/eyes/last-fit.json'
+            self.fit_preference_path = ROOT/'data/eyes/fit-preference.json'
+            try:
+                self.eye_config['reuse_fit'] = json.loads(self.fit_preference_path.read_text()) is True
+            except (OSError, ValueError):
+                self.eye_config['reuse_fit'] = False
             from .bigscreen_tracking import bigscreen_control_profile
             self.tuned_profiles = ROOT/'configs/eye-tunes'
             if not profile_path.exists():
@@ -105,8 +112,8 @@ class DesktopApp:
         for name in ['Tracking','Calibration','Mouth','Output']:
             page=ttk.Frame(self.tabs,padding=(0,12));self.pages[name]=page;self.tabs.add(page,text=name)
         self.tracking_page();self.eyes_page();self.mouth_page();self.output_page()
-        self.run_path=ROOT/'outputs'/('desktop-'+utc_stamp());self.run_path.mkdir(parents=True)
-        self.diagnostics=RunDiagnostics(self.run_path);self.settings.on_change=self.log_settings
+        self.diagnostics=RunDiagnostics(ROOT/'outputs/desktop-latest/tracking.json')
+        self.settings.on_change=self.log_settings
         if preview_on_start:
             self.root.after_idle(self.start_camera_previews)
         self.root.after(50,self.poll)
@@ -184,6 +191,12 @@ class DesktopApp:
         ttk.Label(p,text='Disable native Beyond eye tracking first. '+calibration,style='Muted.TLabel').pack(anchor='w',pady=10)
         if self.eye_config['cross_reference']!='existing' or self.eye_config['wide_reference']!='strict':
             ttk.Label(p,text='Experimental calibration: crossing '+self.eye_config['cross_reference']+', widening '+self.eye_config['wide_reference'],style='Muted.TLabel').pack(anchor='w')
+        if self.eye_config.get('bigscreen_bin'):
+            self.reuse_fit=tk.BooleanVar(value=self.eye_config['reuse_fit'])
+            ttk.Checkbutton(p,text='Use last fit when starting tracking',variable=self.reuse_fit,
+                            command=self.change_fit_preference).pack(anchor='w')
+            self.fit_note=tk.StringVar(value='A completed calibration saves the fit. Repeat it if gaze feels off after re-seating the headset.')
+            ttk.Label(p,textvariable=self.fit_note,style='Muted.TLabel').pack(anchor='w',pady=(3,0))
         ttk.Button(p,text='Repeat eye calibration',command=self.recalibrate).pack(anchor='w',pady=10)
         if self.eye_config.get('bigscreen_bin'):
             ttk.Button(p,text='Tune eye gestures',command=self.auto_tune_ranges).pack(anchor='w',pady=4)
@@ -363,9 +376,16 @@ class DesktopApp:
 
     def output_page(self):
         p=self.pages['Output'];self.title(p,'VRChat output')
-        self.bridge_toggle=ttk.Checkbutton(p,text='Use the built-in VRChat bridge',variable=self.integrated);self.bridge_toggle.pack(anchor='w',pady=10)
+        self.bridge_toggle=ttk.Checkbutton(p,text='Use the built-in VRChat bridge',variable=self.integrated,
+                                          command=self.refresh_direct_gaze_toggle);self.bridge_toggle.pack(anchor='w',pady=10)
         if self.legacy_share_build:self.bridge_toggle.pack_forget()
         o=self.face_profile['output']
+        self.direct_gaze=tk.BooleanVar(value=o.get('direct_gaze',False))
+        self.direct_gaze_toggle=ttk.Checkbutton(p,text='Direct gaze for native avatars',
+            variable=self.direct_gaze,command=self.change_direct_gaze)
+        if not self.legacy_share_build:
+            self.direct_gaze_toggle.pack(anchor='w',pady=(0,4))
+        self.refresh_direct_gaze_toggle()
         ttk.Label(p,textvariable=self.output_state,foreground=CYAN).pack(anchor='w',pady=(4,8))
         help_text = ('Start VRCFaceTracking with the Baballonia module before starting tracking.' if self.legacy_share_build
                      else 'Built-in mode: close other Baballonia copies and standalone VRCFaceTracking first.\nRaw mode: use your existing VRCFT Babble module.')
@@ -375,6 +395,24 @@ class DesktopApp:
         for key,label in [('address','Address'),('port','Port'),('prefix','Prefix')]:
             var=tk.StringVar(value=str(o[key]));self.osc_fields[key]=var;ttk.Label(row,text=label).pack(side='left');ttk.Entry(row,textvariable=var,width=20 if key!='port' else 8).pack(side='left',padx=(6,16))
         ttk.Button(p,text='Save output settings',command=self.save_output).pack(anchor='w',pady=8)
+
+    def refresh_direct_gaze_toggle(self):
+        self.direct_gaze_toggle.state(['!disabled' if self.integrated.get() else 'disabled'])
+
+    def change_direct_gaze(self):
+        profile=copy.deepcopy(self.face_profile)
+        enabled=self.direct_gaze.get()
+        profile['output']['direct_gaze']=enabled
+        try:
+            self.save_profile(profile)
+        except (OSError,ValueError) as error:
+            self.direct_gaze.set(self.face_profile['output'].get('direct_gaze',False))
+            self.status.set(f'Could not save direct gaze. {error}')
+            return
+        if self.output:
+            self.output.direct_gaze=enabled
+        self.status.set('Direct gaze enabled for native avatars.' if enabled else
+                        'Direct gaze off. Allow 10 seconds for VRChat to release the eye override.')
 
     def save_output(self):
         try:
@@ -553,7 +591,9 @@ class DesktopApp:
             except (OSError, RuntimeError):
                 # Keep showing timed pose instructions when audio is unavailable.
                 self.speech = Speech(False)
-        self.speech.say(prompt)
+        if self.speech.say(prompt):
+            return self.speech.clips[prompt][1]
+        return None
 
     def train_saved_mouth(self):
         if self.mouth_training.busy:
@@ -729,6 +769,9 @@ class DesktopApp:
                     except (OSError,RuntimeError) as error:warnings.append(f'Voice guidance unavailable. {error}')
                 self.prepare_preview('eyes',retry=True)
                 _,self.eyes=self.camera_previews.pop('eyes')
+                if self.eye_config.get('bigscreen_bin'):
+                    self.eyes.config['reuse_fit']=self.eye_config['reuse_fit']
+                    self.fit_note.set('Starting eye tracking…')
                 self.eyes.start();self.last_prompt=None
             if self.use_face.get() and self.face is None:
                 self.performance['face']=(time.perf_counter(),0,0.)
@@ -740,7 +783,8 @@ class DesktopApp:
                 self.eyes_toggle.configure(state='disabled');self.face_toggle.configure(state='disabled')
                 if self.face:self.face_camera_picker.configure(state='disabled')
                 if starting_session:self.auto_output_pending=True
-                message='Follow the eye calibration prompts.' if self.eyes else 'Waiting for the mouth camera.'
+                message=('Checking the saved eye fit.' if self.eye_config.get('reuse_fit') else
+                         'Follow the eye calibration prompts.') if self.eyes else 'Waiting for the mouth camera.'
                 self.status.set(' '.join([message,*warnings]))
         except Exception as error:
             cleanup_errors=self.stop() if starting_session and (self.eyes or self.face or self.speech) else []
@@ -775,7 +819,7 @@ class DesktopApp:
                     self.clear_image('face',self.face_preview,'Mouth camera stopped')
                 try:
                     self.diagnostics.summary(kind,worker.stats)
-                    if attribute=='eyes':
+                    if attribute=='eyes' and worker.trace is not None:
                         self.diagnostics.trace(worker.trace)
                 except OSError as error:errors.append('Control diagnostics: '+str(error))
         if self.speech:
@@ -784,10 +828,21 @@ class DesktopApp:
         if not self.eyes and not self.face:
             self.eyes_toggle.configure(state='normal');self.face_toggle.configure(state='normal')
         if had_workers:
-            try:self.diagnostics.settings(*self.settings.snapshot(),event='stop')
+            try:self.diagnostics.finish(*self.settings.snapshot())
             except OSError as error:errors.append('Control diagnostics: '+str(error))
         self.status.set(' '.join(errors) if errors else 'Tracking stopped. Camera workers released.')
         return errors
+
+    def change_fit_preference(self):
+        enabled=self.reuse_fit.get()
+        try:
+            save_camera_data(self.fit_preference_path,enabled)
+        except OSError as error:
+            self.reuse_fit.set(self.eye_config['reuse_fit'])
+            self.status.set(f'Could not save the startup preference. {error}')
+            return
+        self.eye_config['reuse_fit']=enabled
+        self.status.set('Next start will use the last compatible fit.' if enabled else 'Next start will run eye calibration.')
 
     def recalibrate(self):
         if self.eyes:
@@ -899,8 +954,6 @@ class DesktopApp:
     def log_settings(self,revision,config):
         if hasattr(self,'eye_range_profile'):
             self.eye_range_profile.set('Current settings')
-        try:self.diagnostics.settings(revision,config)
-        except OSError as error:self.status.set('Control diagnostics: '+str(error))
 
     def start_output(self):
         if self.output:
@@ -979,6 +1032,9 @@ class DesktopApp:
         if self.eyes:
             self.eye_state.set('Eye camera error' if self.eyes.error else f"Eyes {self.fps('eyes',self.eyes.stats['processed']):.0f} FPS")
             if self.eyes.error:self.status.set('Eye tracking: '+self.eyes.error)
+            if self.eye_config.get('bigscreen_bin'):
+                note=self.eyes.fit_message or 'Calibrating the current fit.'
+                if self.fit_note.get()!=note:self.fit_note.set(note)
             prompt = self.eyes.prompt
             if prompt:
                 packet=self.eyes.latest
@@ -1089,11 +1145,12 @@ def main():
     parser.add_argument('--cross-reference',choices=['existing','directional'],default='existing',help='Optional offline directional crossing experiment')
     parser.add_argument('--wide-reference',choices=['strict','gap'],default='strict',help='Optional calibrated-gap widening experiment')
     parser.add_argument('--bigscreen-bin', type=Path, help='Opt in to the locally inspected Bigscreen v6 backend')
+    parser.add_argument('--eye-trace',action='store_true',help='Save the most recent 20,000 eye frames as numeric diagnostics')
     args=parser.parse_args()
     if args.bigscreen_bin and args.lid_model != 'current':
         parser.error('--bigscreen-bin cannot be combined with an experimental lid model')
     app=DesktopApp(args.lid_model,args.cross_reference,args.wide_reference,args.bigscreen_bin,
-                   preview_on_start=args.seconds is None)
+                   preview_on_start=args.seconds is None,eye_trace=args.eye_trace)
     if args.seconds:app.root.after(round(args.seconds*1000),app.close)
     app.root.mainloop()
 

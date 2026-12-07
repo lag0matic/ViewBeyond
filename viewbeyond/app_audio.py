@@ -9,7 +9,7 @@ from pathlib import Path
 from .capture_audio import wav_seconds
 from .common import ROOT
 from .lid_range_calibration import EXPRESSION_STAGES
-from .mouth_training import DONE_CUE, HOLD_CUE, POSES
+from .mouth_training import DONE_CUE, POSES
 from .preview_calibration import PreviewCalibration
 
 CACHE=ROOT/'data/app_audio'
@@ -20,7 +20,7 @@ def prompt_catalog():
     phrases.update(stage[3] for stage in PreviewCalibration.bigscreen_stages)
     phrases.update(stage[4] for stage in EXPRESSION_STAGES)
     phrases.update(instruction for _, _, instruction in POSES)
-    phrases.update((HOLD_CUE, DONE_CUE))
+    phrases.add(DONE_CUE)
     phrases.update(('Ready. Try gaze, squints, brows, widening and deliberate crossing.',
                     'Eye tracking is ready. Gaze, blinks and brows are live.',
                     'Crossing is unavailable because its reference was not accepted.',

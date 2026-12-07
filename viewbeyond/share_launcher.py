@@ -11,6 +11,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--driver', type=Path, help='Bigscreen Beyond Driver bin directory')
     parser.add_argument('--check', action='store_true', help='Validate the driver and packaged models without opening the app')
+    parser.add_argument('--eye-trace', action='store_true', help='Save the most recent 20,000 eye frames as numeric diagnostics')
     parser.add_argument('--model-setup', action='store_true', help='Check and repair tracking models without opening cameras')
     parser.add_argument('--model-report', type=Path, help='Write model status for the installer without opening cameras')
     args = parser.parse_args()
@@ -52,7 +53,7 @@ def main():
                 print(f'Packaged bridge: {BUNDLED_BRIDGE}')
         else:
             from .desktop_app import DesktopApp
-            DesktopApp(bigscreen_bin=driver).root.mainloop()
+            DesktopApp(bigscreen_bin=driver,eye_trace=args.eye_trace).root.mainloop()
     except (OSError, ValueError) as error:
         if not (args.check or args.model_report):
             from tkinter import messagebox

@@ -1,4 +1,4 @@
-"""Guided per-fit crossing calibration; references live in memory only."""
+"""Guided per-fit eye calibration."""
 import numpy as np
 from .cross_calibration import CrossCalibration
 from .wide_eyes import PerFitWide
@@ -35,7 +35,7 @@ class PreviewCalibration:
             self.startup_lids = StartupLids()
 
     def update(self,elapsed,features,active=True,closure=None):
-        stage=next((s for s in self.stages if s[0]<=elapsed<s[1]),None)
+        stage=None if self.complete else next((s for s in self.stages if s[0]<=elapsed<s[1]),None)
         if stage:
             start,end,name,prompt=stage
             settle = {'neutral':2.7,'squint':3.3,'blink_1':0.,'blink_2':0.}.get(name,2.)

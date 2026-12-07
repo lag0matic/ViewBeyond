@@ -4,6 +4,8 @@ ViewBeyond is a Windows desktop tracker for VRChat. You can run just the mouth c
 
 ## Install on Windows
 
+For your first session, follow [Getting started with ViewBeyond](GETTING_STARTED.md). An offline copy is available from the Windows Start menu as **ViewBeyond getting started**.
+
 [Download the Windows x64 installer from the latest release.](https://github.com/lag0matic/ViewBeyond/releases/latest)
 
 Under **Assets**, choose `ViewBeyond-Setup-…-x64.exe` and run it. It installs for the current user and includes Python, the built-in VRChat bridge, the stock mouth model, and ViewBeyond's eye expression models. Setup checks the models before finishing and preserves existing profiles and camera settings during repairs and upgrades.
@@ -34,7 +36,17 @@ The eye camera picker remembers the Windows device even if its number changes. I
 
 During Bigscreen tracking, a dismissible reminder beside the eye cameras identifies a persistently hazy view. It compares fresh, open-eye images with a separate clarity reference for each eye and clears when the picture recovers. The local reference contains measurements only. The output indicator shows **Waiting for avatar**, **Native face tracking**, or **Legacy VRCFT** when using the built-in bridge.
 
+With the built-in bridge and a native avatar, **Output → Direct gaze for native avatars** sends each eye’s direction in degrees alongside the full-face expressions. It starts off. You can switch it live and compare normal gaze and deliberate crossing in the same mirror. After switching it off, allow 10 seconds for VRChat to release direct eye control. [VRChat OSC eye tracking](https://docs.vrchat.com/docs/osc-eye-tracking)
+
+For Bigscreen eyes, enable **Calibration → Use last fit when starting tracking** to skip the guided routine. Complete one calibration on this version first. ViewBeyond saves the fit locally when the routine finishes. Later starts can reuse its gaze center, pupil baseline, eyelid references and widening measurements. If the saved fit is missing or incompatible with the selected camera or eye models, ViewBeyond runs the routine. Use **Repeat eye calibration** whenever the headset sits differently. Fresh calibration remains the default.
+
+Each completed fresh calibration replaces `data/eyes/last-fit.json`. Reusing the fit or interrupting a recalibration keeps that file intact. Regular desktop tracking writes one small report at `outputs/desktop-latest/tracking.json`. It records the latest run’s settings, most recent calibration result and counters. **Tune eye gestures** still saves the dated profiles you create.
+
+For troubleshooting, start ViewBeyond with `--eye-trace` to collect numeric eye measurements for that launch. Stopping tracking replaces `outputs/desktop-latest/eye-controls.jsonl` with the most recent 20,000 frames or fewer. Camera images are never included in this trace.
+
 Open **Mouth → Mouth ranges and smoothing** for jaw open, smile, frown, pucker, and tongue out. **Advanced expressions** shows all 45 channels. Sliders apply live and save on release. **Capture and train** and **Train from saved capture** are optional. Your new model and captures stay in the local `data/face/` tree.
+
+**Mouth → Capture and train** guides you through eight poses in about 93 seconds with the bundled voice. Hold each pose until you hear the next one. Recording starts just after the instruction finishes and lasts eight seconds. If voice guidance is unavailable, follow the on-screen countdown.
 
 For an off-center mouth camera, open **Tracking → Adjust framing**. Drag the box over your mouth and drag a corner to resize. The second view shows the input used for tracking and new mouth training captures. Release the pointer to save the crop, or use **Reset to full frame**.
 
@@ -82,7 +94,7 @@ Start with a fresh checkout, the source dependencies above, the .NET 10 SDK, and
 .\.venv\Scripts\Activate.ps1
 python -m pip install pyinstaller==6.11.1 Pillow
 .\tools\build_windows_exe.ps1 -BuildOnly
-.\tools\build_installer.ps1 -Version 2026.12.4 -ExeDirectory outputs/windows-exe-build/dist/ViewBeyond -BridgeDirectory outputs/windows-exe-build/bridge-win-x64
+.\tools\build_installer.ps1 -Version 2026.12.7 -ExeDirectory outputs/windows-exe-build/dist/ViewBeyond -BridgeDirectory outputs/windows-exe-build/bridge-win-x64
 ```
 
 The installer is written to `outputs/installers/`. Packaging uses stock defaults and excludes local calibration, training captures, personal mouth weights and the local Bigscreen runtime cache.

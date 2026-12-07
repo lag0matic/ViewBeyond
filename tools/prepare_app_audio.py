@@ -15,7 +15,6 @@ from viewbeyond.capture_audio import CACHE as CAPTURE_CACHE, clip_key,wav_second
 from viewbeyond.common import json_write
 from viewbeyond.preview_calibration import PreviewCalibration
 from viewbeyond.lid_range_calibration import EXPRESSION_STAGES, TONE_PROMPTS
-from viewbeyond.mouth_training import HOLD_CUE, POSES, PREPARE_SECONDS, RECORD_SECONDS
 
 
 def cue_tone():
@@ -58,8 +57,6 @@ def main():
     stages = list(PreviewCalibration.stages)
     stages.extend(PreviewCalibration.bigscreen_stages)
     stages.extend((start, end, name, phrase) for start,end,_,name,phrase in EXPRESSION_STAGES)
-    stages.extend((0, PREPARE_SECONDS, name, phrase) for name,_,phrase in POSES)
-    stages.append((0, RECORD_SECONDS, 'mouth hold', HOLD_CUE))
     for start,end,name,phrase in stages:
         if clips[phrase]['duration_seconds']>end-start-.5:
             raise ValueError('Voice clip does not fit existing calibration stage: '+name)

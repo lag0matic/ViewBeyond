@@ -45,25 +45,43 @@ public sealed class ActiveAvatarSource : IDisposable
 
     public async Task<AvatarSnapshot?> ReadAsync(CancellationToken ct)
     {
+        // An already reachable VRChat client can report avatar, mode and port
+        // changes directly. Multicast discovery is only needed to find a client.
+        Uri? tried = null;
+        if (_preferredEndpoint is { } preferred && _endpoints.TryGetValue(preferred, out tried))
+        {
+            var live = await ReadEndpoint(tried, ct);
+            if (live != null) return live;
+        }
+
         _discovery.RefreshServices();
         // Discovery can finish before the constructor attaches its event handler.
         foreach (var profile in _discovery.GetOSCQueryServices()) Found(profile);
         foreach (var endpoint in _endpoints.ToArray().OrderByDescending(e => e.Key == _preferredEndpoint))
         {
-            try
+            if (endpoint.Value == tried) continue;
+            var snapshot = await ReadEndpoint(endpoint.Value, ct);
+            if (snapshot != null)
             {
-                var host = await _http.GetStringAsync(new Uri(endpoint.Value, "/?HOST_INFO"), ct);
-                var target = ParseTarget(host, IPAddress.Parse(endpoint.Value.Host));
-                var json = await _http.GetStringAsync(endpoint.Value, ct);
-                var snapshot = Parse(json) with { Target = target };
                 _preferredEndpoint = endpoint.Key;
                 return snapshot;
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            // Keep the endpoint: discovery may not announce it again after a transient HTTP failure.
-            catch (Exception) { }
         }
         return null;
+    }
+
+    private async Task<AvatarSnapshot?> ReadEndpoint(Uri endpoint, CancellationToken ct)
+    {
+        try
+        {
+            var host = await _http.GetStringAsync(new Uri(endpoint, "/?HOST_INFO"), ct);
+            var target = ParseTarget(host, IPAddress.Parse(endpoint.Host));
+            var json = await _http.GetStringAsync(endpoint, ct);
+            return Parse(json) with { Target = target };
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        // A failed query can be transient. Try other clients and keep polling.
+        catch (Exception) { return null; }
     }
 
     public static AvatarSnapshot Parse(string json)

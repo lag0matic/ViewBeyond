@@ -17,6 +17,22 @@ def osc_message(address,value):
         data=value.encode('utf-8')+b'\0';return data+b'\0'*((-len(data))%4)
     return string(address)+string(',f')+struct.pack('>f',value)
 
+def direct_gaze_header(prefix):
+    address = (prefix + '/viewbeyond/directGaze').encode('utf-8') + b'\0'
+    return address + bytes(-len(address) % 4) + b',ffff\0\0\0'
+
+
+def direct_gaze_message(header, packet):
+    if not packet.get('gaze_fresh'):
+        return None
+    eyes = packet['avatar']['eyes']
+    angles = [eyes[side][key] for side in ('left', 'right') for key in ('pitch_deg', 'yaw_deg')]
+    if any(v is None or not math.isfinite(v) for v in angles):
+        return None
+    # ViewBeyond pitch is positive up. VRChat pitch is positive down.
+    lp, ly, rp, ry = angles
+    return header + struct.pack('>4f', -lp, ly, -rp, ry)
+
 
 def eye_expressions(packet):
     avatar=packet['avatar'];result={}
@@ -57,6 +73,7 @@ class OscOutput:
         self.settings=settings;self.get_eye=get_eye;self.get_face=get_face;self.integrated=integrated
         self.profile_folder=profile_folder
         self.babble_module=babble_module
+        self.direct_gaze=settings.get('direct_gaze', False)
         self.stop_event=threading.Event();self.error=None;self.state='Stopped';self.process=None;self.bridge_status=''
         self.reader=None
         self.avatar_mode='Waiting for avatar'
@@ -120,6 +137,7 @@ class OscOutput:
                 if not ready:raise RuntimeError('Bridge did not become ready; close other Baballonia/VRCFT copies before enabling it')
             sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
             destination=(self.settings['address'],int(self.settings['port']));prefix=self.settings['prefix']
+            gaze_header=direct_gaze_header(prefix)
             previous={'eye':None,'face':None}
             release_attempts={'eye':0,'face':0}
             self.state='Built-in bridge active' if self.integrated else 'Babble OSC active'
@@ -138,6 +156,11 @@ class OscOutput:
                         release_attempts[kind]=0
                         values=eye_expressions(packet) if kind=='eye' else packet['output']
                         self.stats[kind+'_frames']+=1
+                        if kind=='eye' and self.integrated and self.direct_gaze and self.avatar_mode=='Native face tracking':
+                            gaze=direct_gaze_message(gaze_header,packet)
+                            if gaze is not None:
+                                sock.sendto(gaze,destination)
+                                self.stats['messages']+=1
                     else:
                         # Release only a feed we drove. Repeat briefly for UDP loss,
                         # then let the bridge's activity flag expire.

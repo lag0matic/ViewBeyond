@@ -13,7 +13,7 @@ import time
 import cv2
 
 from .common import ROOT, json_write, utc_stamp
-from .mouth_training import DONE_CUE, HOLD_CUE, POSES, PREPARE_SECONDS, RECORD_SECONDS, TRAINER_PATH
+from .mouth_training import DONE_CUE, POSES, RECORD_SECONDS, SETTLE_SECONDS, TEXT_PREPARE_SECONDS, TRAINER_PATH
 
 
 class MouthTrainingJob:
@@ -49,7 +49,8 @@ class MouthTrainingJob:
             'Notes': 'Local 224 × 224 grayscale mouth model inputs from ViewBeyond.'})
         self.last_sample = None
         self.saved = 0
-        self.last_cue = None
+        self.pose_index = 0
+        self.record_start = None
         self.capture_started = time.perf_counter()
 
     def train(self, session):
@@ -137,30 +138,29 @@ class MouthTrainingJob:
 
     def capture_frame(self, packet):
         now = time.perf_counter()
-        elapsed = now - self.capture_started
-        duration = PREPARE_SECONDS + RECORD_SECONDS
-        index = int(elapsed // duration)
-        if index >= len(POSES):
-            self.capture_started = None
-            self.speak(DONE_CUE)
-            self.train(self.session)
-            return
+        if self.record_start is not None and now >= self.record_start + RECORD_SECONDS:
+            self.pose_index += 1
+            self.record_start = None
+            if self.pose_index == len(POSES):
+                self.capture_started = None
+                self.speak(DONE_CUE)
+                self.train(self.session)
+                return
         if packet is None or now - packet['timestamp'] > .5:
             raise ValueError('The mouth camera stopped delivering frames.')
-        key, label, instruction = POSES[index]
-        phase = elapsed - index * duration
-        recording = phase >= PREPARE_SECONDS
-        cue = index, recording
-        if cue != self.last_cue:
-            self.last_cue = cue
-            self.speak(HOLD_CUE if recording else instruction)
-        if phase < PREPARE_SECONDS:
-            self.status(f'{index + 1}/{len(POSES)}  {label} · Get ready ({math.ceil(PREPARE_SECONDS-phase)} s)\n{instruction}')
+        key, label, instruction = POSES[self.pose_index]
+        if self.record_start is None:
+            clip_seconds = self.speak(instruction)
+            prepare = TEXT_PREPARE_SECONDS if clip_seconds is None else clip_seconds + SETTLE_SECONDS
+            now = time.perf_counter()
+            self.record_start = now + prepare
+        remaining = self.record_start - now
+        if remaining > 0:
+            self.status(f'{self.pose_index + 1}/{len(POSES)}  {label} · Get ready ({math.ceil(remaining)} s)\n{instruction}')
             return
-        self.status(f'{index + 1}/{len(POSES)}  {label} · Hold ({math.ceil(duration-phase)} s)\n{instruction}')
+        self.status(f'{self.pose_index + 1}/{len(POSES)}  {label} · Recording ({math.ceil(remaining + RECORD_SECONDS)} s)\n{instruction}')
         timestamp = packet['timestamp']
-        record_start = self.capture_started + index * duration + PREPARE_SECONDS
-        if timestamp < record_start or (self.last_sample is not None and timestamp - self.last_sample < .115):
+        if timestamp < self.record_start or (self.last_sample is not None and timestamp - self.last_sample < .115):
             return
         path = f'frames/{self.saved:05d}.png'
         ok, encoded = cv2.imencode('.png', packet['preview'])

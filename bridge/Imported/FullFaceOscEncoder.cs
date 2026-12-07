@@ -13,6 +13,7 @@ namespace Baballonia.Services.IntegratedVrcft;
 public static class FullFaceOscEncoder
 {
     public const int PayloadLength = 102;
+    internal const int FirstMouthCameraKey = 26;
     public const int PayloadOffset = 28;
     public const int PacketLength = 132;
 
@@ -51,9 +52,8 @@ public static class FullFaceOscEncoder
             bytes[14 + index] = index < data.Shapes.Length ? Quantize(data.Shapes[index].Weight) : (byte)0;
         // Native keys 0–25 cover gaze, lids, pupils and brows.
         // Mask the outgoing copy so the live adapter's data stays intact.
-        const int firstMouthCameraKey = 26;
-        if (!eyesActive) bytes[..firstMouthCameraKey].Clear();
-        if (!faceActive) bytes[firstMouthCameraKey..].Clear();
+        if (!eyesActive) bytes[..FirstMouthCameraKey].Clear();
+        if (!faceActive) bytes[FirstMouthCameraKey..].Clear();
         return PacketLength;
     }
 

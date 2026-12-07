@@ -75,8 +75,16 @@ internal static class Program
         using var service=new IntegratedVrcftOutputService(settings,loggers.CreateLogger<IntegratedVrcftOutputService>(),
             loggers.CreateLogger<UnifiedTrackingMutator>(),loggers.CreateLogger<BabbleOsc>());
         await service.StartAsync(CancellationToken.None);
+        using var healthStop = new CancellationTokenSource();
+        var health = TrackingTiming.WriteLog(Baballonia.Utils.ProfileDirectory, service.TimingSnapshot, healthStop.Token);
         Console.WriteLine("BRIDGE_READY");
         try { while(await Console.In.ReadLineAsync() is { } line && line!="STOP") { } }
-        finally { using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(5));await service.StopAsync(stop.Token); }
+        finally
+        {
+            healthStop.Cancel();
+            using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await service.StopAsync(stop.Token);
+            await health;
+        }
     }
 }

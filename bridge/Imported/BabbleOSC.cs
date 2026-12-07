@@ -1,5 +1,8 @@
 using Microsoft.Extensions.Logging;
+using DirectGaze = global::Baballonia.Services.IntegratedVrcft.DirectGaze;
 using System;
+using System.Buffers.Binary;
+using System.Text;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -21,11 +24,12 @@ public class BabbleOsc
 
     private readonly string? _resolvedHost;
     private readonly string _prefix = "";
-    private long _lastEyePacket, _lastFacePacket;
-    public int ReceivedPackets;
+    internal DirectGaze DirectGaze { get; }
+    internal readonly TrackingTiming EyeInput = new(), FaceInput = new();
+    public long ReceivedPackets;
     public string? LastError;
-    public bool EyesActive => IsFresh(Interlocked.Read(ref _lastEyePacket));
-    public bool FaceActive => IsFresh(Interlocked.Read(ref _lastFacePacket));
+    public bool EyesActive => IsFresh(EyeInput.Last);
+    public bool FaceActive => IsFresh(FaceInput.Last);
     private static bool IsFresh(long timestamp) => timestamp != 0 && Environment.TickCount64 - timestamp < 2000;
 
     private const string DefaultHost = "127.0.0.1";
@@ -36,6 +40,7 @@ public class BabbleOsc
 
     public BabbleOsc(ILogger iLogger, string host, int? port, string prefix = "")
     {
+        DirectGaze = new(prefix);
         if (_receiver != null)
         {
             iLogger.LogError("BabbleEyeOSC connection already exists.");
@@ -66,9 +71,41 @@ public class BabbleOsc
         catch { receiver.Dispose(); throw; }
     }
 
+    // ViewBeyond sends one OSC float per datagram. Decode this common form using
+    // the receiver's reusable address buffer. Other message layouts still go
+    // through the original OSC parser for external sender compatibility.
+    internal static bool TryReadFloat(byte[] buffer, int length, char[] text,
+                                      out ReadOnlySpan<char> address, out float value)
+    {
+        var packet = buffer.AsSpan(0, length);
+        var end = packet.IndexOf((byte)0);
+        var tag = (end + 4) & ~3;
+        address = default;
+        value = 0;
+        var bundle = packet.StartsWith("#bundle\0"u8);
+        if (!bundle && (end < 1 || packet[0] != (byte)'/' || length < tag + 4 || packet[tag] != (byte)',')) return false;
+        if (!bundle && packet.Slice(tag, 4).SequenceEqual(",f\0\0"u8))
+        {
+            if (length != tag + 8) return false;
+            if (packet[end..tag].IndexOfAnyExcept((byte)0) >= 0) return false;
+            value = BinaryPrimitives.ReadSingleBigEndian(packet[(tag + 4)..]);
+            if (!float.IsFinite(value)) return false;
+            var count = Encoding.UTF8.GetChars(packet[..end], text);
+            address = text.AsSpan(0, count);
+            return true;
+        }
+        int index = 0;
+        var message = new OscMessage(buffer, length, ref index);
+        if (message.Value is not float other || !float.IsFinite(other)) return false;
+        address = message.Address.AsSpan();
+        value = other;
+        return true;
+    }
+
     private void ListenLoop()
     {
         byte[] array = new byte[4096];
+        char[] text = new char[array.Length];
         while (_loop)
         {
             try
@@ -77,24 +114,13 @@ public class BabbleOsc
                 {
                     int len = _receiver.Receive(array);
                     Interlocked.Increment(ref ReceivedPackets);
-                    int messageIndex = 0;
-                    OscMessage oscMessage;
-                    try
+                    if (DirectGaze.Receive(array.AsSpan(0, len), Environment.TickCount64)) continue;
+                    if (TryReadFloat(array, len, text, out var address, out var value))
                     {
-                        oscMessage = new OscMessage(array, len, ref messageIndex);
-                    }
-                    catch (Exception error)
-                    {
-                        LastError=error.ToString();
-                        continue;
-                    }
-                    if (oscMessage.Value is float value && float.IsFinite(value))
-                    {
-                        var address = oscMessage.Address;
                         if (_prefix.Length > 0)
                         {
                             if (!address.StartsWith(_prefix, StringComparison.Ordinal)) continue;
-                            address = address.Substring(_prefix.Length);
+                            address = address[_prefix.Length..];
                         }
                         bool recognized = true;
                         switch (address)
@@ -352,9 +378,8 @@ public class BabbleOsc
                         }
                         if (recognized)
                         {
-                            if (address.Contains("Eye", StringComparison.OrdinalIgnoreCase))
-                                Interlocked.Exchange(ref _lastEyePacket, Environment.TickCount64);
-                            else Interlocked.Exchange(ref _lastFacePacket, Environment.TickCount64);
+                            var input = address.Contains("Eye", StringComparison.OrdinalIgnoreCase) ? EyeInput : FaceInput;
+                            input.Record(Environment.TickCount64);
                         }
                     }
                 }

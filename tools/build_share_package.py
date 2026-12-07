@@ -120,6 +120,7 @@ def main():
     copy_runtime_sources(destination)
     copy_models(destination)
     copy_audio(destination)
+    shutil.copyfile(ROOT/'GETTING_STARTED.md', destination/'Getting Started.txt')
     trainer = Path('third_party/baballonia_face/finetune_personal_face_model.py')
     (destination/trainer.parent).mkdir(parents=True)
     shutil.copyfile(ROOT/trainer, destination/trainer)

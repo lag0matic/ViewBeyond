@@ -1,43 +1,45 @@
-"""Durable numeric diagnostics per tracking start; no camera images."""
-import json,os,shutil,time
+"""Keep one numeric status report for desktop tracking."""
 from pathlib import Path
-from .common import json_write
+import json
+from tempfile import NamedTemporaryFile
+
+from .common import utc_stamp
+from .eye_camera import save_camera_data
 
 
 class RunDiagnostics:
-    def __init__(self,path):
-        self.root=Path(path);self.current=self.root;self.cycle=0
-        self.root.mkdir(parents=True,exist_ok=True)
+    def __init__(self, path):
+        self.path = Path(path)
+        self.report = None
 
-    def start(self,revision,config):
-        self.cycle+=1;self.current=self.root/f'tracking-{self.cycle:04d}'
-        self.current.mkdir(exist_ok=False)
-        json_write(self.root/'latest-tracking.json',{'directory':self.current.name})
-        self.settings(revision,config,'start')
+    def start(self, revision, config):
+        self.report = {'started': utc_stamp(), 'settings_revision': revision, 'controls': config}
+        save_camera_data(self.path, self.report)
 
-    def settings(self,revision,config,event='change'):
-        with (self.current/'control-settings.jsonl').open('a',encoding='utf-8') as f:
-            f.write(json.dumps({'timestamp':time.perf_counter(),'revision':revision,'event':event,'config':config},allow_nan=False)+'\n')
+    def summary(self, kind, stats):
+        if self.report is None:
+            return
+        if kind == 'eye' and 'calibrations' in stats:
+            stats = {**stats, 'calibrations': stats['calibrations'][-1:]}
+        self.report[kind] = stats
+        save_camera_data(self.path, self.report)
 
-    def summary(self,kind,stats):
-        json_write(self.root/(kind+'-summary.json'),stats)
-        if self.current!=self.root:json_write(self.current/(kind+'-summary.json'),stats)
+    def finish(self, revision, config):
+        if self.report is None:
+            return
+        self.report.update(stopped=utc_stamp(), settings_revision=revision, controls=config)
+        save_camera_data(self.path, self.report)
 
-    def trace(self,rows):
-        latest=self.root/'eye-controls.jsonl'
-        target=self.current/latest.name
-        temporary=target.with_suffix('.tmp')
+    def trace(self, rows):
+        """Explicit troubleshooting runs replace the previous trace on stop."""
+        target = self.path.with_name('eye-controls.jsonl')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        handle = NamedTemporaryFile(dir=target.parent, delete=False, mode='w', encoding='utf-8')
+        temporary = Path(handle.name)
         try:
-            with temporary.open('w',encoding='utf-8') as f:
-                for row in rows:f.write(json.dumps(row,allow_nan=False)+'\n')
+            with handle:
+                for row in rows:
+                    handle.write(json.dumps(row, allow_nan=False) + '\n')
             temporary.replace(target)
         finally:
             temporary.unlink(missing_ok=True)
-        if target!=latest:
-            temporary=latest.with_suffix('.tmp')
-            try:
-                try:os.link(target,temporary)
-                except OSError:shutil.copyfile(target,temporary)
-                temporary.replace(latest)
-            finally:
-                temporary.unlink(missing_ok=True)

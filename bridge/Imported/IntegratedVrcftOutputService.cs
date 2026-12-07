@@ -34,6 +34,28 @@ public sealed class IntegratedVrcftOutputService(
     private bool _fullFaceTracking;
     private long _nextInitializeAttempt, _nextAvatarPoll, _lastAvatarSuccess;
     private readonly byte[] _sendBuffer = new byte[4096];
+    private readonly TrackingTiming _outputTiming = new();
+    private long _sentUpdates;
+    private long _nativeEyeChanges, _nativeMouthChanges, _avatarTimeouts;
+    private readonly byte[] _previousNative = new byte[FullFaceOscEncoder.PayloadLength];
+
+    internal string TimingSnapshot()
+    {
+        var adapter = _adapter;
+        var received = adapter == null ? 0 : Interlocked.Read(ref adapter.ReceivedPackets);
+        return $"received={received} sentUpdates={Interlocked.Read(ref _sentUpdates)} " +
+               $"eyeGaps100ms={adapter?.EyeInput.Pauses ?? 0} faceGaps100ms={adapter?.FaceInput.Pauses ?? 0} " +
+               $"maxEyeInputGapMs={adapter?.EyeInput.MaxGapMs ?? 0} maxFaceInputGapMs={adapter?.FaceInput.MaxGapMs ?? 0} maxSendGapMs={_outputTiming.MaxGapMs} " +
+               $"nativeEyeChanges={Interlocked.Read(ref _nativeEyeChanges)} nativeMouthChanges={Interlocked.Read(ref _nativeMouthChanges)} avatarTimeouts={Interlocked.Read(ref _avatarTimeouts)} " +
+               $"sendGaps100ms={_outputTiming.Pauses} avatarConnected={_avatarSignature != null} " +
+               $"gcPauseMs={(long)GC.GetTotalPauseDuration().TotalMilliseconds}";
+    }
+
+    private void SentUpdate()
+    {
+        _outputTiming.Record(Environment.TickCount64);
+        Interlocked.Increment(ref _sentUpdates);
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -59,12 +81,19 @@ public sealed class IntegratedVrcftOutputService(
                         UnifiedLibManager.SetEmbeddedTrackingState(eyesActive, faceActive);
                         if (_fullFaceTracking && _socket != null && _avatarSignature != null)
                         {
-                            // Only an explicit live avatar capability selects this path. Do not send
-                            // legacy/native-eye messages alongside it; those would drive the same face twice.
+                            // Native expressions stay active in both gaze modes.
                             var data = MutatePreservingEyeControls();
                             var pupil = PupilAvatarOutput.FreshSample(PupilPreviewSource.Now);
                             var length = FullFaceOscEncoder.Encode(data, _sendBuffer, pupil, eyesActive, faceActive);
                             await _socket.SendAsync(_sendBuffer.AsMemory(0, length), SocketFlags.None, stoppingToken);
+                            CountNativeChanges();
+                            SentUpdate();
+                            if (eyesActive)
+                            {
+                                var gazeLength = _adapter.DirectGaze.Take(_sendBuffer, Environment.TickCount64);
+                                if (gazeLength > 0)
+                                    await _socket.SendAsync(_sendBuffer.AsMemory(0, gazeLength), SocketFlags.None, stoppingToken);
+                            }
                         }
                         else
                         {
@@ -83,6 +112,17 @@ public sealed class IntegratedVrcftOutputService(
         {
             await StopBridge();
         }
+    }
+
+    private void CountNativeChanges()
+    {
+        var current = _sendBuffer.AsSpan(FullFaceOscEncoder.PayloadOffset, FullFaceOscEncoder.PayloadLength);
+        int mouth = FullFaceOscEncoder.FirstMouthCameraKey;
+        if (!current[..mouth].SequenceEqual(_previousNative.AsSpan(0, mouth)))
+            Interlocked.Increment(ref _nativeEyeChanges);
+        if (!current[mouth..].SequenceEqual(_previousNative.AsSpan(mouth)))
+            Interlocked.Increment(ref _nativeMouthChanges);
+        current.CopyTo(_previousNative);
     }
 
     private async Task Initialize(CancellationToken ct)
@@ -155,6 +195,7 @@ public sealed class IntegratedVrcftOutputService(
                     _socket = socket;
                     var count = ApplyParameters(snapshot.FullFaceTracking ? Array.Empty<IParameterDefinition>() : snapshot.Parameters);
                     _fullFaceTracking = snapshot.FullFaceTracking;
+                    _adapter?.DirectGaze.Clear();
                     if (_fullFaceTracking)
                         PupilAvatarOutput.SetAvailability(true, "Native pupil output follows the avatar's pupil mappings.");
                     _avatarSignature = snapshot.Signature;
@@ -166,6 +207,7 @@ public sealed class IntegratedVrcftOutputService(
         var now = Environment.TickCount64;
         if (_avatarSignature != null && now - _lastAvatarSuccess > 5000)
         {
+            Interlocked.Increment(ref _avatarTimeouts);
             ApplyParameters(Array.Empty<IParameterDefinition>());
             _avatarSignature = null;
             _fullFaceTracking = false;
@@ -174,7 +216,10 @@ public sealed class IntegratedVrcftOutputService(
         if (_avatarRequest == null && now >= _nextAvatarPoll && _avatarSource != null)
         {
             _nextAvatarPoll = now + 1000;
-            _avatarRequest = _avatarSource.ReadAsync(_avatarCancellation!.Token);
+            var source = _avatarSource;
+            var token = _avatarCancellation!.Token;
+            // Discovery refresh and enumeration run synchronously before the first HTTP await.
+            _avatarRequest = Task.Run(() => source.ReadAsync(token), token);
         }
     }
 
@@ -204,12 +249,17 @@ public sealed class IntegratedVrcftOutputService(
     private async Task SendToVrchat(VRCFaceTracking.Core.OSC.OscMessage[] messages, CancellationToken ct)
     {
         if (_socket == null || _avatarSignature == null) return;
+        bool sent = false;
         foreach (var message in messages)
         {
             var length = await message.Encode(_sendBuffer, ct);
             if (length is > 0 and <= 4096)
+            {
                 await _socket.SendAsync(_sendBuffer.AsMemory(0, length), SocketFlags.None, ct);
+                sent = true;
+            }
         }
+        if (sent) SentUpdate();
     }
 
     private async Task StopBridge()
