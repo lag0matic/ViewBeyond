@@ -118,7 +118,7 @@ class ControlsPanel:
 
     def backend_defaults(self):
         if self.continuous_convergence:
-            from .bigscreen_tracking import bigscreen_control_profile
+            from .control_filters import bigscreen_control_profile
             return bigscreen_control_profile()
         return defaults()
 

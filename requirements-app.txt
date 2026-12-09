@@ -2,6 +2,7 @@
 cv2-enumerate-cameras==1.4.0
 pefile==2023.2.7
 torch==2.6.0
+Pillow==10.4.0
 onnxruntime==1.20.1
 onnx==1.22.0
 pyserial==3.5

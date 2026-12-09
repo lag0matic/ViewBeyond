@@ -16,15 +16,12 @@ import numpy as np
 from .avatar_render import draw_face, project_face
 from .app_audio import CachedSpeech as Speech
 from .common import ROOT, json_write, load_config, transform34, utc_stamp
-from .expression_runtime import ExpressionRuntime
 from .render import GLMirror
 from .social import SocialOutputs
-from .tracker import Tracker
 from .partial_lids import PartialLids
 from .lid_expression import LidExpressions
 from .preview_calibration import PreviewCalibration
 from .control_filters import SettingsStore
-from .acquisition_runtime import AcquisitionLids
 from .lid_range_calibration import EyeRangeCalibration
 from .eye_camera import cameras, find_camera
 from .camera_quality import EyeCameraQuality, reference_file
@@ -37,7 +34,7 @@ BROW_LOWER_MODEL = ROOT/'outputs/brow-lower-specific-20261110/candidate.json'
 class LivePipeline:
     """A one-frame mailbox keeps camera backlog from building up."""
 
-    def __init__(self, config, settings_store=None):
+    def __init__(self, config, settings_store=None, *, preview_on_demand=False):
         self.config = config
         self.settings_store=settings_store or SettingsStore()
         self.stop_event = threading.Event()
@@ -45,6 +42,7 @@ class LivePipeline:
         self.lock = threading.Lock()
         self.slot = None
         self.face = None
+        self.preview_requested = threading.Event() if preview_on_demand else None
         self.camera_frame = None
         self.latest = None
         self.face_time = None
@@ -60,6 +58,15 @@ class LivePipeline:
         self.stats = {'read': 0, 'processed': 0, 'skipped': 0,
                       'camera_images_saved': False, 'camera_released': True,'calibration_attempts':0,'calibrations':[],'trace_frames_overwritten':0}
         self.threads = [threading.Thread(target=f, daemon=True) for f in (self.read, self.process)]
+
+    def render_preview(self, avatar, tracking, caption, status):
+        # The desktop asks for a frame when its preview is visible. The VR scene
+        # uses every frame and keeps the worker's default rendering behavior.
+        if self.preview_requested is not None:
+            if not self.preview_requested.is_set():
+                return None
+            self.preview_requested.clear()
+        return draw_face(avatar, tracking, caption, status)
 
     def start_preview(self):
         self.threads[0].start()
@@ -127,6 +134,7 @@ class LivePipeline:
     def process(self):
         try:
             base = ROOT/'outputs/baseline-v3-multifit'
+            from .expression_runtime import ExpressionRuntime
             expressions = ExpressionRuntime(base, ROOT/'outputs/social-intent-model-v1',
                                             ROOT/'outputs/social-intent-model-v2-centered')
             bigscreen = None
@@ -137,6 +145,7 @@ class LivePipeline:
                 expressions.load_brow_lower_candidate(self.config.get('brow_lower_candidate',BROW_LOWER_MODEL))
             candidate=None
             if self.config.get('acquisition_lid_candidate'):
+                from .acquisition_runtime import AcquisitionLids
                 candidate=AcquisitionLids(self.config['acquisition_lid_candidate'],self.config['aperture_gap_model'])
                 self.stats['acquisition_lid_candidate']=str(self.config['acquisition_lid_candidate'])
                 self.stats['aperture_gap_model']=str(self.config['aperture_gap_model'])
@@ -159,9 +168,13 @@ class LivePipeline:
             start = None
             last = 0
             lid_tune = None
-            tracker_context = nullcontext(bigscreen) if bigscreen is not None else Tracker(
-                base, ROOT/'outputs/geometry-study-v1', ROOT/'outputs/closure-gate-v4-open-gaze-operating-points',
-                load_config(ROOT/'configs/tracking.yaml'), lid_candidate=candidate)
+            if bigscreen is None:
+                from .tracker import Tracker
+                tracker_context = Tracker(base, ROOT/'outputs/geometry-study-v1',
+                    ROOT/'outputs/closure-gate-v4-open-gaze-operating-points',
+                    load_config(ROOT/'configs/tracking.yaml'), lid_candidate=candidate)
+            else:
+                tracker_context = nullcontext(bigscreen)
             with tracker_context as tracker:
                 while not self.stop_event.is_set():
                     with self.lock:
@@ -346,11 +359,12 @@ class LivePipeline:
                                       cross_reference_quality=calibration.cross.quality,
                                       wide_reference_accepted=calibration.wide.accepted.copy(),wide_reference_reasons=calibration.wide.reasons.copy(),
                                       wide_reference_quality=[m.quality for m in calibration.wide.eyes])
-                    face = draw_face(avatar, tracking, caption, status)
+                    face = self.render_preview(avatar, tracking, caption, status)
                     with self.lock:
                         self.calibrated = calibration.complete
                         self.prompt = prompt
-                        self.face, self.face_time = face, timestamp
+                        if face is not None:
+                            self.face, self.face_time = face, timestamp
                         self.latest={'timestamp':timestamp,'avatar':avatar,'phase':phase,
                                      'gaze_fresh':all(tracking['gaze'][eye]['fresh'] for eye in ('left','right')),
                                      'camera_warnings':quality.warnings() if quality is not None else (),

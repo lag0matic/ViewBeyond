@@ -1,5 +1,7 @@
 """Desktop palette and typography drawn from the user's Interfayce reference."""
 from tkinter import ttk
+
+import cv2
 BG='#090d18';PANEL='#101827';TEXT='#e7edf8';MUTED='#8490a6';VIOLET='#7652e8';CYAN='#26d8ec';LINE='#29354c'
 
 
@@ -29,3 +31,14 @@ def apply_theme(root):
     style.configure('TSeparator',background=LINE)
     root.option_add('*TCombobox*Listbox.background',PANEL);root.option_add('*TCombobox*Listbox.foreground',TEXT)
     return style
+
+
+def update_photo(image, previous=None):
+    """Copy pixels to Tk without serializing a full frame through Tcl."""
+    from PIL import Image,ImageTk
+    pixels=image if image.ndim==2 else cv2.cvtColor(image,cv2.COLOR_BGR2RGB)
+    frame=Image.fromarray(pixels)
+    if previous is None or frame.size!=(previous.width(),previous.height()):
+        return ImageTk.PhotoImage(frame)
+    previous.paste(frame)
+    return previous

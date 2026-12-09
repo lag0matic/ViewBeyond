@@ -43,6 +43,15 @@ def defaults():
     return {'version':1,'channels':channels}
 
 
+def bigscreen_control_profile():
+    profile = defaults()
+    for eye in ('left', 'right'):
+        profile['channels']['closure_' + eye].update(input_min=.20, input_max=.95)
+        profile['channels']['squint_' + eye].update(output_max=.50)
+        profile['channels']['pupil_' + eye].update(input_min=.10, input_max=.90, mode='off')
+    return profile
+
+
 def preset(name):
     config=defaults()
     if name=='Tested baseline':return config

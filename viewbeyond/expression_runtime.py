@@ -11,6 +11,13 @@ from .closure_features import appearance
 class ExpressionRuntime:
     def __init__(self,baseline,brow_model,cross_model):
         self.brows=IntentModel(brow_model,baseline);self.cross=CenteredIntentModel(cross_model,baseline)
+        # JSON models contain lists. Prepare the constant arrays once for infer().
+        for model in (self.brows.model, self.cross.model):
+            for key in ('mean', 'scale'):
+                model[key] = np.asarray(model[key])
+            for head in (model['brow'], model['cross']):
+                for key in ('coefficient', 'intercept'):
+                    head[key] = np.asarray(head[key])
         self.reference=None
         self.brow_lower_candidate = None
 

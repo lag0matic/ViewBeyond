@@ -14,7 +14,7 @@ Install and connect
 Check the cameras
 -----------------
 
-Open ViewBeyond from the Windows Start menu. On the Tracking page, enable Eyes and select Bigeye above the eye preview. Put the headset on as you normally wear it and check that you can see both eyes. The cameras preview before you start tracking.
+Open ViewBeyond from the Windows Start menu. On the Tracking page, enable Eyes and select Bigeye above the eye preview. Put the headset on as you normally wear it and check that you can see both eyes. The cameras preview before you start tracking. Use **Show feed** beside either camera or **Show preview** beside the drawn eyes to hide that view. ViewBeyond remembers each choice. Hiding a view or minimizing the window stops drawing it. Tracking, calibration and avatar output continue at their usual rate.
 
 For a mouth camera, select its camera address or COM port under Mouth camera settings and enable Mouth. Move your lips to check that you picked the right feed. Adjust Brightness and Rotation until you can see your mouth upright. If it sits to one side, choose Adjust framing and drag the box around it. You can leave Mouth off if you only use eyes, or clear Eyes for a mouth-only session once model setup is complete.
 

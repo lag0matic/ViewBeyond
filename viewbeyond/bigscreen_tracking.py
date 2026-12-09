@@ -4,23 +4,15 @@ import torch
 
 from .bigscreen_backend import BigscreenBackend
 from .closure import image_features
-from .control_filters import defaults
+from .control_filters import bigscreen_control_profile
 from .dataset import eye_images
 from .predict import load_model
 
 
-def bigscreen_control_profile():
-    profile = defaults()
-    for eye in ('left', 'right'):
-        profile['channels']['closure_' + eye].update(input_min=.20, input_max=.95)
-        profile['channels']['squint_' + eye].update(output_max=.50)
-        profile['channels']['pupil_' + eye].update(input_min=.10, input_max=.90, mode='off')
-    return profile
-
-
 class BigscreenTracking:
     def __init__(self, bin_dir, expression_baseline):
-        torch.set_num_threads(6)
+        # A single stereo pair keeps one inference thread busy for less than a frame.
+        torch.set_num_threads(1)
         self.backend = BigscreenBackend(bin_dir)
         self.network = load_model(expression_baseline)
         self.reset()
@@ -39,8 +31,9 @@ class BigscreenTracking:
         return elapsed - self.center_delay
 
     def update(self, gray, timestamp, elapsed, active):
-        prediction = self.backend.predict(gray)
-        self.last_images = eye_images(gray, 128)[None, :, None]
+        pair = eye_images(gray, 128)
+        prediction = self.backend.predict_resized(pair)
+        self.last_images = pair[None, :, None]
         self.last_encoded = image_features(self.network.encoder, self.last_images)
         self.sampled_center = (self.reference is None and active and elapsed >= 2.7
                                and np.all(np.asarray(prediction.closure) < .65)

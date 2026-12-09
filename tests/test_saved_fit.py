@@ -88,10 +88,10 @@ def test_tracking_worker_saves_reuses_and_can_recalibrate(tmp_path):
         def features(self, _,encoded): return encoded
         def predict_features(self,_): return [dict(brow_raise=0.,brow_lower=.1,cross_intent=0.)]
 
-    def run(reuse, seconds, *, repeat=False, record_trace=False):
+    def run(reuse, seconds, *, repeat=False, record_trace=False, preview_on_demand=False):
         config=dict(bigscreen_bin='fixture',camera=dict(device=device,width=800,height=400),
                     reuse_fit=reuse,fit_cache_path=cache,record_eye_trace=record_trace)
-        worker=LivePipeline(config)
+        worker=LivePipeline(config,preview_on_demand=preview_on_demand)
         gray=np.zeros((1,1),np.uint8)
         worker.slot=(1,100.,gray)
 
@@ -117,7 +117,7 @@ def test_tracking_worker_saves_reuses_and_can_recalibrate(tmp_path):
                 else:worker.slot=(index+1,100.+index/20,gray)
                 return dict(timestamp=timestamp,eyes=eyes,gaze=gaze,relative_vergence_deg=0.)
 
-        with patch.object(live,'ROOT',tmp_path),patch.object(live,'ExpressionRuntime',return_value=Expressions()), \
+        with patch.object(live,'ROOT',tmp_path),patch('viewbeyond.expression_runtime.ExpressionRuntime',return_value=Expressions()), \
                 patch('viewbeyond.bigscreen_tracking.BigscreenTracking',TrackerFixture), \
                 patch.object(live,'draw_face',return_value=None),patch.object(live,'EyeCameraQuality'):
             worker.process()
@@ -133,6 +133,10 @@ def test_tracking_worker_saves_reuses_and_can_recalibrate(tmp_path):
     assert resumed.stats['calibration_attempts']==0 and resumed.stats['calibrations'][0]['status']=='reused'
     assert resumed.trace is None and resumed.latest['phase']=='live' and resumed.latest['gaze_fresh']
     assert resumed.latest['avatar']['measured_pupil'] is not None
+    hidden=run(True,.05,preview_on_demand=True)
+    assert hidden.face is None and hidden.face_time is None
+    assert hidden.stats['processed']==resumed.stats['processed']>0
+    assert hidden.latest['avatar']==resumed.latest['avatar']
     assert cache.read_bytes()==frozen
     traced=run(True,.05,record_trace=True)
     assert traced.trace.maxlen==20000 and traced.trace[0]['phase']=='live'

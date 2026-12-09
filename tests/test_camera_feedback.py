@@ -77,7 +77,7 @@ def test_missed_center_window_recovers_before_other_gestures():
     tracker.reset()
     angles=np.zeros((2,2))
     reading=SimpleNamespace(closure=np.ones(2),uncalibrated_driver_angles=angles,pupil_size_signal=np.ones(2))
-    tracker.backend=Mock(predict=Mock(return_value=reading))
+    tracker.backend=Mock(predict_resized=Mock(return_value=reading))
     tracker.network=Mock()
     with patch('viewbeyond.bigscreen_tracking.image_features'),patch('viewbeyond.bigscreen_tracking.eye_images',return_value=np.ones((2,4,4))):
         def frame(t,active=True):

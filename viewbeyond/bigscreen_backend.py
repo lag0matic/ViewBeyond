@@ -39,6 +39,7 @@ class BigscreenBackend:
         payload = np.bitwise_xor(encrypted, np.resize(np.frombuffer(mask, np.uint8), encrypted.size))
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         options.log_severity_level = 3
         self.session = ort.InferenceSession(payload.tobytes(), options, providers=list(providers))
         source, = self.session.get_inputs()
@@ -49,8 +50,11 @@ class BigscreenBackend:
             raise ValueError('Unexpected Bigscreen tensor contract')
 
     def predict(self, gray_pair):
-        pair = eye_images(gray_pair, 128)[:, None]
-        tensor = (pair * 255.) / np.float32(127.5) - np.float32(1.)
+        return self.predict_resized(eye_images(gray_pair, 128))
+
+    def predict_resized(self, pair):
+        """Use a normalized left/right pair shared with the expression encoder."""
+        tensor = (pair[:, None] * 255.) / np.float32(127.5) - np.float32(1.)
         tensor[0] = tensor[0, :, :, ::-1]
         raw, = self.session.run(['out'], {'eye': tensor})
         if raw.shape != (2, 13) or not np.isfinite(raw).all():

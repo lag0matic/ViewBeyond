@@ -67,6 +67,7 @@ class DesktopLifecycleTests(unittest.TestCase):
         app.face_toggle=Mock()
         app.photos={}
         app.preview_frames={}
+        app.preview_enabled={key:Mock(get=Mock(return_value=True)) for key in ('eyes','face','eye_camera')}
         app.status=Mock()
         app.settings=Mock()
         app.settings.snapshot.return_value=(0,{})

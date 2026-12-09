@@ -61,7 +61,9 @@ def gui(tmp_path,monkeypatch):
     app.dismissed_warnings=set()
     app.profile_path=tmp_path/'profile.json'
     app.settings=Mock(snapshot=Mock(return_value=(0,{})))
-    app.photos=app.preview_frames={}
+    app.photos={}
+    app.preview_frames={}
+    app.preview_enabled={key:Mock(get=Mock(return_value=True)) for key in ('eyes','face','eye_camera')}
     for name in ('diagnostics','status','eyes_toggle','face_toggle','face_camera_picker','eye_camera',
                  'face_preview','eye_state','face_state','eye_preview','eye_instruction','bridge_toggle'):
         setattr(app,name,Mock())
@@ -130,3 +132,14 @@ def test_disabled_or_closed_preview_releases_devices_without_starting_session(gu
         gui.closing=True
         gui.start_camera_previews()
         assert not gui.camera_previews
+
+@pytest.mark.parametrize('off,visible',[(True,True),(False,False)])
+def test_hidden_mouth_feed_skips_display_transform_but_keeps_sensor_frame(gui,off,visible):
+    raw=np.zeros((8,8),dtype='uint8')
+    gui.camera_previews['face']=(None,Mock(lock=threading.Lock(),error=None,slot=(1,1.,raw)))
+    gui.preview_enabled['face'].get.return_value=not off
+    gui.face_preview.winfo_viewable.return_value=visible
+    with patch('viewbeyond.desktop_app.transform') as convert:
+        assert gui.show_camera_preview('face') is raw
+    convert.assert_not_called()
+    gui.show_image.assert_not_called()

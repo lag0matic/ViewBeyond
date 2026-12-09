@@ -70,6 +70,11 @@ class PreviewCalibration:
             except ValueError as error:
                 self.shadow_cross_reason=str(error);self.shadow_cross.direction=None
             self.wide.fit(self.neutral,self.wide_samples,self.ordinary+self.positive,self.recovery)
+            # Only the fitted references are used by subsequent tracking or fit persistence.
+            for samples in (self.neutral,self.ordinary,self.positive,self.recovery,self.wide_samples):
+                samples.clear()
+            if self.continuous_convergence:
+                self.startup_lids.samples.clear()
         if self.accepted and all(self.wide.accepted):
             prompt='Ready. Try gaze, squints, brows, widening and deliberate crossing.'
         else:

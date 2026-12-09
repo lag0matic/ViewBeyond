@@ -93,7 +93,10 @@ class FaceRunner:
         self.profile = validate_profile(profile)
         model=self.folder/self.profile['model']
         if config_hash(model)!=self.profile['model_sha256']:raise ValueError('Imported face model checksum changed')
-        options=ort.SessionOptions();options.intra_op_num_threads=2;options.inter_op_num_threads=1
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 2
+        options.inter_op_num_threads = 1
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         self.session=ort.InferenceSession(str(model),sess_options=options,providers=['CPUExecutionProvider'])
         inputs=self.session.get_inputs();outputs=self.session.get_outputs()
         if len(inputs)!=1 or inputs[0].shape!=[1,1,224,224] or len(outputs)!=1 or outputs[0].shape!=[1,45]:raise ValueError('Expected Baballonia 1x1x224x224 -> 45 face model')

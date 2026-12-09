@@ -6,7 +6,7 @@ from tkinter import ttk
 import cv2
 import numpy as np
 
-from .desktop_theme import CYAN, PANEL
+from .desktop_theme import CYAN, PANEL, update_photo
 from .face_profile import camera_gray, transform
 
 
@@ -64,12 +64,7 @@ class MouthFraming:
         self.drag=None
         self.matrix=None
         self.key=None
-
-    @staticmethod
-    def photo(gray):
-        h,w=gray.shape
-        rgb=cv2.cvtColor(gray,cv2.COLOR_GRAY2RGB)
-        return tk.PhotoImage(data=f'P6\n{w} {h}\n255\n'.encode()+rgb.tobytes(),format='PPM')
+        self.full_photo=self.model_photo=None
 
     def draw(self, frame, settings):
         cw,ch = self.canvas.winfo_width(),self.canvas.winfo_height()
@@ -92,8 +87,8 @@ class MouthFraming:
         h,w=frame.shape[:2]
         self.matrix=view_matrix(w,h,cw,ch,settings)
         oriented=cv2.warpAffine(camera_gray(frame,settings),self.matrix,(cw,ch))
-        self.full_photo=self.photo(oriented)
-        self.model_photo=self.photo(transform(frame,settings))
+        self.full_photo=update_photo(oriented,self.full_photo)
+        self.model_photo=update_photo(transform(frame,settings),self.model_photo)
         self.canvas.create_image(0,0,image=self.full_photo,anchor='nw')
         self.preview.configure(image=self.model_photo)
         self.box=crop_box(settings['Roi'],w,h)
