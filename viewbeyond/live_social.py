@@ -204,6 +204,7 @@ class LivePipeline:
                         if reuse:
                             try:
                                 saved=restore_fit(fit_path,identity,bigscreen,expressions,calibration,social)
+                                social.set_squint_fit(calibration.lid_references)
                                 self.fit_message=f"Using the fit saved {saved.astimezone():%d %b at %H:%M}."
                                 self.stats['calibrations'].append({'status':'reused','saved':saved.isoformat(),
                                     'lid_references':calibration.lid_references,'wide_accepted':calibration.wide.accepted.copy()})
@@ -251,6 +252,7 @@ class LivePipeline:
                                        active=self.active and time.perf_counter()-timestamp<=.5)
                     attempt=self.stats['calibrations'][-1]
                     if calibration.complete and attempt['status']=='in_progress':
+                        if bigscreen is not None:social.set_squint_fit(calibration.lid_references)
                         attempt.update(status='complete',lid_references=calibration.lid_references,
                                        cross_accepted=calibration.accepted,cross_reason=calibration.reason,
                                        cross_quality=calibration.cross.quality,wide_accepted=calibration.wide.accepted.copy(),

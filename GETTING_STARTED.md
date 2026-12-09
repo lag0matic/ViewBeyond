@@ -14,7 +14,7 @@ Install and connect
 Check the cameras
 -----------------
 
-Open ViewBeyond from the Windows Start menu. On the Tracking page, enable Eyes and select Bigeye above the eye preview. Put the headset on as you normally wear it and check that you can see both eyes. The cameras preview before you start tracking. Use **Show feed** beside either camera or **Show preview** beside the drawn eyes to hide that view. ViewBeyond remembers each choice. Hiding a view or minimizing the window stops drawing it. Tracking, calibration and avatar output continue at their usual rate.
+Open ViewBeyond from the Windows Start menu. On the Tracking page, enable Eyes and select Bigeye above the eye preview. Put the headset on as you normally wear it and check that you can see both eyes. The cameras preview before you start tracking. Choose **Eyes** and **Mouth** in the left rail to enable devices. Each preview has its own **Show** or **Hide** button. After fit calibration finishes, the two raw camera views fold away. **Avatar eyes** keeps its current setting. Select **Show** to bring either camera back for the rest of the session. Your setup views return when you stop or repeat fit calibration. A compatible saved fit folds the views on the first live eye update. With mouth-only tracking this happens on the first live mouth update. Hiding a view or minimizing the window leaves tracking and avatar output running.
 
 For a mouth camera, select its camera address or COM port under Mouth camera settings and enable Mouth. Move your lips to check that you picked the right feed. Adjust Brightness and Rotation until you can see your mouth upright. If it sits to one side, choose Adjust framing and drag the box around it. You can leave Mouth off if you only use eyes, or clear Eyes for a mouth-only session once model setup is complete.
 
@@ -29,7 +29,8 @@ Make it feel like you
 ---------------------
 
 - Skip the startup routine next time by enabling Calibration → Use last fit when starting tracking. A fresh calibration replaces the saved fit. If your gaze is off after moving the headset, choose Repeat eye calibration.
-- If mild squints close your avatar’s eyes, try Calibration → Tune eye gestures. Follow the squint, blink and wink cues. ViewBeyond saves reliable range changes in a dated profile, so you can switch back to Baseline. Manual eye ranges and smoothing lets you adjust the response while watching the mirror.
+- During the halfway-squint prompt, squint both eyes comfortably and hold. ViewBeyond uses that fit to balance sustained two-eye squints when both references are usable. Reusing the last fit also reuses its halfway measurement.
+- If mild squints close your avatar’s eyes, try Calibration → Tune eye gestures. Follow the squint, blink and wink cues. ViewBeyond saves reliable range changes in a dated profile, so you can switch back to Baseline. Open **Ranges and smoothing** to adjust the two handles for each eye. The cyan dot shows the live input. Raise **Rest** to ignore small movements. Raise **Full** if a small movement already produces a full expression. Use the **Smoothing** tab for jitter. Paired movements share smoothing across both eyes. Mouth smoothing applies to every mouth expression.
 - Try the stock mouth model first. For a personal model, start mouth tracking and choose Mouth → Capture and train. The eight poses take about 93 seconds. Each instruction ends with “and hold.” Keep the pose until the next instruction. Training runs locally, and Use personal model lets you switch back to stock.
 
 If something stays still

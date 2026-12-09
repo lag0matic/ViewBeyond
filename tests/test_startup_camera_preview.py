@@ -43,7 +43,7 @@ def test_promoting_preview_keeps_reader_and_starts_processing_on_fresh_frames(fa
 
 @pytest.fixture
 def gui(tmp_path,monkeypatch):
-    app=DesktopApp.__new__(DesktopApp)
+    app=DesktopApp.__new__(DesktopApp);app.session_views={};app.preview_layout=Mock()
     app.eyes=app.face=app.speech=app.output=None
     app.closing=app.auto_output_pending=False
     app.camera_previews={}

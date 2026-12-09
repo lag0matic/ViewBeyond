@@ -8,7 +8,7 @@ import cv2
 from .common import ROOT,config_hash,load_config,json_write
 from .control_filters import CHANNELS, SettingsStore, bigscreen_control_profile, validate as validate_controls
 from .lid_range_calibration import EXPRESSION_CHANNELS
-from .desktop_theme import apply_theme,update_photo,PANEL,TEXT,MUTED,CYAN,LINE
+from .desktop_theme import BrightnessScale,apply_theme,update_photo,PANEL,TEXT,MUTED,CYAN,LINE
 from .face_profile import FaceRunner,transform,validate_profile,FACE_NAMES
 from .face_framing import MouthFraming
 from .face_capture import FaceCapture,face_serial_ports
@@ -20,7 +20,7 @@ from .app_audio import CachedSpeech as Speech
 from .run_diagnostics import RunDiagnostics
 
 
-PREVIEW_LABELS = {'eye_camera':'Eye cameras','face':'Mouth camera','eyes':'Eye preview'}
+PREVIEW_LABELS = {'eye_camera':'Eye cameras','face':'Mouth camera','eyes':'Avatar eyes'}
 
 
 def load_preview_options(path):
@@ -85,6 +85,8 @@ class DesktopApp:
         self.eyes=None;self.face=None;self.output=None;self.speech=None;self.controls=None;self.last_prompt=None
         self.camera_previews = {}
         self.auto_output_pending = False
+        self.fold_pending = False
+        self.session_views = {}
         self.mouth_controls = None
         self.lid_tune_start_ranges = None
         self.root=tk.Tk();self.root.title('ViewBeyond');self.root.geometry('1180x760');self.root.minsize(1000,650)
@@ -93,7 +95,7 @@ class DesktopApp:
         elif (ROOT/'ViewBeyond-icon.png').is_file():
             self.app_icon = tk.PhotoImage(file=str(ROOT/'ViewBeyond-icon.png'))
             self.root.iconphoto(True,self.app_icon)
-        apply_theme(self.root);self.root.protocol('WM_DELETE_WINDOW',self.close);self.root.bind('<F2>',lambda e:self.eye_controls())
+        apply_theme(self.root);self.icons=self.root.ui_icons;self.root.protocol('WM_DELETE_WINDOW',self.close);self.root.bind('<F2>',lambda e:self.eye_controls())
         self.root.bind('<Escape>',lambda e:self.close());self.closing=False
         self.root.option_add('*Menu.background',PANEL);self.root.option_add('*Menu.foreground',TEXT)
         self.status=tk.StringVar()
@@ -114,18 +116,40 @@ class DesktopApp:
         self.preview_frames={}
         self.preview_path=ROOT/'data/desktop/previews.json'
         self.preview_enabled={key:tk.BooleanVar(value=value) for key,value in load_preview_options(self.preview_path).items()}
-        self.performance={'eyes':(time.perf_counter(),0,0.),'face':(time.perf_counter(),0,0.)}
-        outer=ttk.Frame(self.root,padding=(16,12));outer.pack(fill='both',expand=True)
+        shell=ttk.Frame(self.root);shell.pack(fill='both',expand=True)
+        rail=ttk.Frame(shell,style='Rail.TFrame',padding=(10,19),width=154)
+        rail.pack(side='left',fill='y');rail.pack_propagate(False)
+        brand=ttk.Frame(rail,style='Rail.TFrame');brand.pack(fill='x',padx=4,pady=(0,24))
+        icon=ROOT/'ViewBeyond-icon.png'
+        if icon.is_file():
+            source=tk.PhotoImage(master=self.root,file=str(icon))
+            self.brand_icon=source.subsample(max(1,math.ceil(source.width()/28)))
+            ttk.Label(brand,image=self.brand_icon,style='RailBrand.TLabel').pack(side='left',padx=(0,5))
+        ttk.Label(brand,text='ViewBeyond',style='RailBrand.TLabel').pack(side='left')
+        brand_text=int(self.root.tk.call('font','measure',ttk.Style(self.root).lookup('RailBrand.TLabel','font'),'ViewBeyond'))
+        rail.configure(width=max(160,brand_text+(self.brand_icon.width() if icon.is_file() else 0)+48))
+        ttk.Separator(shell,orient='vertical').pack(side='left',fill='y')
+        outer=ttk.Frame(shell,padding=(19,15));outer.pack(side='left',fill='both',expand=True)
         footer=ttk.Frame(outer);footer.pack(side='bottom',fill='x',pady=(8,0))
         ttk.Separator(footer).pack(fill='x')
         status_line=ttk.Label(footer,textvariable=self.status,style='Muted.TLabel')
         status_line.pack(fill='x',pady=(6,0))
-        footer.bind('<Configure>',lambda event:status_line.configure(wraplength=event.width))
-        self.tabs=ttk.Notebook(outer);self.tabs.pack(fill='both',expand=True)
-        self.pages={}
-        for name in ['Tracking','Calibration','Mouth','Output']:
-            page=ttk.Frame(self.tabs,padding=(0,12));self.pages[name]=page;self.tabs.add(page,text=name)
-        self.tracking_page();self.eyes_page();self.mouth_page();self.output_page()
+        footer.bind('<Configure>',lambda event:status_line.configure(wraplength=max(1,event.width)))
+        content=ttk.Frame(outer);content.pack(fill='both',expand=True)
+        content.rowconfigure(0,weight=1);content.columnconfigure(0,weight=1)
+        self.pages={};self.nav_buttons={};self.page=None
+        for name in ('Tracking','Calibration','Mouth','Output'):
+            self.pages[name]=ttk.Frame(content)
+            button=ttk.Button(rail,text=name,image=self.icons[name],compound='left',style='Nav.TButton',command=lambda n=name:self.select_page(n))
+            button.pack(fill='x',pady=2);self.nav_buttons[name]=button
+        ttk.Separator(rail).pack(fill='x',pady=(20,10))
+        ttk.Label(rail,text='DEVICES',style='RailCaption.TLabel').pack(anchor='w',padx=9,pady=(0,5))
+        self.eyes_toggle=ttk.Checkbutton(rail,text='Eyes',style='Rail.TCheckbutton',variable=self.use_eyes,
+                                         command=lambda:self.update_preview('eyes'))
+        self.face_toggle=ttk.Checkbutton(rail,text='Mouth',style='Rail.TCheckbutton',variable=self.use_face,
+                                         command=lambda:self.update_preview('face'))
+        for button in (self.eyes_toggle,self.face_toggle):button.pack(fill='x',pady=2)
+        self.tracking_page();self.eyes_page();self.mouth_page();self.output_page();self.select_page('Tracking')
         self.diagnostics=RunDiagnostics(ROOT/'outputs/desktop-latest/tracking.json')
         self.settings.on_change=self.log_settings
         if preview_on_start:
@@ -136,85 +160,153 @@ class DesktopApp:
         ttk.Label(parent,text=text,font=('Segoe UI',15,'bold')).pack(anchor='w',pady=(0,8))
         if description:ttk.Label(parent,text=description,style='Muted.TLabel',wraplength=1000).pack(anchor='w',pady=(0,15))
 
+    def select_page(self,name):
+        if self.page==name:return
+        if self.page is not None:
+            self.pages[self.page].grid_remove()
+            self.nav_buttons[self.page].configure(style='Nav.TButton')
+        self.page=name;self.pages[name].grid(row=0,column=0,sticky='nsew')
+        self.nav_buttons[name].configure(style='Current.Nav.TButton')
+
     def tracking_page(self):
         p=self.pages['Tracking']
-        toolbar=ttk.Frame(p);toolbar.pack(fill='x',pady=(0,12))
-        self.eyes_toggle=ttk.Checkbutton(toolbar,text='Eyes',variable=self.use_eyes,command=lambda:self.update_preview('eyes'))
-        self.eyes_toggle.pack(side='left')
-        self.face_toggle=ttk.Checkbutton(toolbar,text='Mouth',variable=self.use_face,command=lambda:self.update_preview('face'))
-        self.face_toggle.pack(side='left',padx=(10,14))
-        ttk.Separator(toolbar,orient='vertical').pack(side='left',fill='y',padx=(0,12))
-        for state in (self.eye_state,self.face_state,self.output_state):
-            ttk.Label(toolbar,textvariable=state,foreground=CYAN).pack(side='left',padx=(0,12))
-        self.track_button=ttk.Button(toolbar,text='Start tracking',style='Accent.TButton',command=self.toggle_tracking)
+        top=ttk.Frame(p);top.pack(fill='x',pady=(0,10))
+        self.session_title=tk.StringVar(value='Camera check');self.session_note=tk.StringVar(value='Cameras stopped')
+        title=ttk.Frame(top);title.pack(side='left',fill='x',expand=True)
+        self.session_marker=ttk.Label(title,textvariable=self.session_note,style='Session.TLabel',
+                                      image=self.icons['status-idle'],compound='left')
+        self.session_marker.pack(anchor='w')
+        ttk.Label(title,textvariable=self.session_title,style='Title.TLabel').pack(anchor='w')
+        self.track_button=ttk.Button(top,text='Start tracking',image=self.icons['play'],compound='left',style='Accent.TButton',command=self.toggle_tracking)
         self.track_button.pack(side='right')
-        self.output_button=ttk.Button(toolbar,text='Resume output',command=self.toggle_output,state='disabled')
-        self.output_button.pack(side='right',padx=(0,8))
-        split=ttk.Frame(p);split.pack(fill='both',expand=True)
-        split.columnconfigure(0,weight=2,uniform='camera')
-        split.columnconfigure(1,weight=1,uniform='camera')
-        split.rowconfigure(1,weight=1)
-        eyes=ttk.Frame(split);eyes.grid(row=0,column=0,rowspan=3,sticky='nsew',padx=(0,12))
-        eyes.columnconfigure(0,weight=1)
-        eyes.rowconfigure(1,weight=3,uniform='eye view')
-        eyes.rowconfigure(4,weight=2,uniform='eye view')
-        camera_header=ttk.Frame(eyes)
-        camera_header.grid(row=0,column=0,sticky='ew',pady=(0,8))
-        ttk.Label(camera_header,text='Eye cameras',style='PanelHeading.TLabel').pack(side='left')
-        self.camera_picker=ttk.Combobox(camera_header,width=24,state='readonly')
-        self.camera_picker.pack(side='left',padx=10)
-        self.camera_picker.bind('<<ComboboxSelected>>',self.select_eye_camera)
-        self.refresh_camera_button=ttk.Button(camera_header,text='Refresh',command=self.refresh_eye_camera)
-        self.refresh_camera_button.pack(side='left')
-        self.preview_switch(camera_header,'eye_camera')
-        mouth_header=ttk.Frame(split)
-        mouth_header.grid(row=0,column=1,sticky='ew',pady=(0,8))
-        ttk.Label(mouth_header,text='Mouth camera',style='PanelHeading.TLabel').pack(side='left')
-        self.preview_switch(mouth_header,'face')
-        self.eye_camera=self.camera_view(eyes,1,0,'Eye cameras stopped')
-        self.face_preview=self.camera_view(split,1,1,'Mouth camera stopped')
-        eye_labels=ttk.Frame(eyes);eye_labels.grid(row=2,column=0,sticky='ew',pady=(4,10))
-        for column,label in enumerate(('Left eye','Right eye')):
-            eye_labels.columnconfigure(column,weight=1,uniform='eye')
-            ttk.Label(eye_labels,text=label,style='Muted.TLabel',anchor='center').grid(row=0,column=column,sticky='ew')
-        self.quality_notice=ttk.Frame(eye_labels)
-        self.quality_notice.grid(row=1,column=0,columnspan=2,sticky='ew')
-        self.quality_text=ttk.Label(self.quality_notice,wraplength=415)
+        self.output_button=ttk.Button(top,text='Resume output',image=self.icons['play'],compound='left',command=self.toggle_output)
+        self.output_button_visible=False
+        settings=ttk.Frame(p);settings.pack(side='bottom',fill='x',pady=(10,0))
+        ttk.Separator(settings).pack(fill='x',pady=(0,7))
+        self.face_camera_controls(settings)
+        self.quality_notice=ttk.Frame(p);self.quality_notice.pack(fill='x',pady=(0,5))
+        self.quality_text=ttk.Label(self.quality_notice,wraplength=570)
         self.quality_text.pack(side='left',fill='x',expand=True)
         ttk.Button(self.quality_notice,text='Dismiss',command=self.dismiss_camera_warning).pack(side='right')
-        self.quality_notice.grid_remove()
-        preview_header=ttk.Frame(eyes);preview_header.grid(row=3,column=0,sticky='ew',pady=(0,8))
-        heading=ttk.Label(preview_header,text='Eye preview',style='PanelHeading.TLabel')
-        heading.pack(side='left',padx=(0,12))
-        switch=self.preview_switch(preview_header,'eyes')
-        instruction=ttk.Label(preview_header,textvariable=self.eye_instruction,foreground=CYAN)
-        instruction.pack(side='left',fill='x',expand=True)
-        preview_header.bind('<Configure>',lambda event:instruction.configure(
-            wraplength=max(1,event.width-heading.winfo_reqwidth()-switch.winfo_reqwidth()-18)))
-        self.eye_preview=self.camera_view(eyes,4,0,'Eye preview stopped')
-        self.preview_widgets={'eye_camera':self.eye_camera,'eyes':self.eye_preview,'face':self.face_preview}
-        for key,widget in self.preview_widgets.items():
-            if not self.preview_enabled[key].get():
-                self.clear_image(key,widget,'')
-        settings=ttk.LabelFrame(split,text='Mouth camera settings',padding=(10,4))
-        settings.grid(row=2,column=1,sticky='ew',pady=(8,0))
-        self.face_camera_controls(settings)
+        self.quality_notice.pack_forget()
+        deck=self.view_deck=ttk.Frame(p);deck.pack(fill='both',expand=True)
+        deck.columnconfigure(0,weight=2,uniform='source');deck.columnconfigure(1,weight=1,uniform='source')
+        self.view_buttons={};self.preview_widgets={};self.view_bodies={};self.view_heads={}
+        self.source_rows={};self.source_tags={};self.camera_name=tk.StringVar()
+        for key,col in [('eye_camera',0),('face',1),('eyes',0)]:
+            avatar=key=='eyes'
+            pad=(0,8) if col==0 else (0,0)
+            h=ttk.Frame(deck,padding=(12,9),style='Paneltop.TFrame')
+            h.grid(row=2 if avatar else 0,column=col,sticky='nsew',padx=pad,pady=(8 if avatar else 0,0))
+            self.view_heads[key]=h
+            first=ttk.Frame(h,style='Card.TFrame');first.pack(fill='x')
+            ttk.Label(first,text=PREVIEW_LABELS[key],style='Card.TLabel').pack(side='left')
+            button=ttk.Button(first,style='View.TButton',compound='left',command=lambda k=key:self.toggle_view(k))
+            button.pack(side='right');self.view_buttons[key]=button
+            if avatar:
+                self.avatar_idle=ttk.Label(first,text='Available when tracking starts',style='CardNote.TLabel')
+            else:
+                self.source_tags[key]=ttk.Label(first,style='CardNote.TLabel',
+                    textvariable=self.camera_name if key=='eye_camera' else self.serial)
+                row=ttk.Frame(h,style='Card.TFrame');row.pack(fill='x',pady=(4,0));self.source_rows[key]=row
+                if key=='eye_camera':
+                    self.refresh_camera_button=ttk.Button(row,text='Refresh',image=self.icons['refresh'],compound='left',style='View.TButton',command=self.refresh_eye_camera)
+                    self.refresh_camera_button.pack(side='right',padx=(6,0))
+                    self.camera_picker=ttk.Combobox(row,width=15,state='readonly',textvariable=self.camera_name)
+                    self.camera_picker.pack(side='left',fill='x',expand=True)
+                    self.camera_picker.bind('<<ComboboxSelected>>',self.select_eye_camera)
+                else:
+                    ttk.Label(row,text='Port',style='CardNote.TLabel').pack(side='left',padx=(0,6))
+                    self.face_camera_picker=ttk.Combobox(row,textvariable=self.serial,width=9,postcommand=self.refresh_face_ports)
+                    self.face_camera_picker.pack(side='left',fill='x',expand=True)
+                    for event in ('<<ComboboxSelected>>','<Return>','<FocusOut>'):
+                        self.face_camera_picker.bind(event,self.save_face_source)
+            body=ttk.Frame(deck,padding=(2,0,2,10),style='Panelbottom.TFrame')
+            body.grid(row=3 if avatar else 1,column=col,sticky='nsew',padx=pad)
+            body.columnconfigure(0,weight=1);body.rowconfigure(0,weight=1)
+            self.view_bodies[key]=body
+            self.preview_widgets[key]=self.camera_view(body,0,0,PREVIEW_LABELS[key]+' stopped')
+            if key=='eye_camera':
+                labels=ttk.Frame(body,style='Card.TFrame');labels.grid(row=1,column=0,sticky='ew')
+                for i,text in enumerate(('Left eye','Right eye')):
+                    labels.columnconfigure(i,weight=1,uniform='eyes')
+                    ttk.Label(labels,text=text,anchor='center',style='CardNote.TLabel').grid(row=0,column=i,sticky='ew')
+        self.eye_camera=self.preview_widgets['eye_camera'];self.face_preview=self.preview_widgets['face']
+        self.eye_preview=self.preview_widgets['eyes']
+        self.prompt_label=ttk.Label(p,textvariable=self.eye_instruction,foreground=CYAN,wraplength=700)
+        self.preview_layout()
 
-    def preview_switch(self,parent,key):
-        switch=ttk.Checkbutton(parent,text='Show preview' if key=='eyes' else 'Show feed',
-            variable=self.preview_enabled[key],command=lambda:self.change_display(key))
-        switch.pack(side='right',padx=(6,0))
-        return switch
+    def enabled_view(self,key):
+        if key in self.session_views:return self.session_views[key]
+        return self.preview_enabled[key].get()
+
+    def toggle_view(self,key):
+        value=not self.enabled_view(key)
+        if key in self.session_views:
+            self.session_views[key]=value
+            self.preview_layout()
+        else:
+            self.preview_enabled[key].set(value);self.change_display(key)
+
+    def preview_layout(self):
+        visible={key:self.enabled_view(key) for key in PREVIEW_LABELS}
+        # The inactive avatar needs only its header. Device names replace locked
+        # camera pickers in a session. All three visibility controls stay reachable.
+        tracking=bool(self.eyes or self.face)
+        for key,row in self.source_rows.items():
+            if tracking:
+                row.pack_forget();self.source_tags[key].pack(side='left',padx=8)
+            else:
+                self.source_tags[key].pack_forget();row.pack(fill='x',pady=(4,0))
+        if not self.eyes and visible['eyes']:
+            self.avatar_idle.pack(side='left',padx=10)
+        else:self.avatar_idle.pack_forget()
+        for key,shown in visible.items():
+            self.view_buttons[key].configure(text='Hide' if shown else 'Show',image=self.icons['eye' if shown else 'eye-off'])
+            self.view_heads[key].configure(style='Paneltop.TFrame' if shown and (key!='eyes' or self.eyes) else 'Panelboth.TFrame')
+            if shown and (key!='eyes' or self.eyes):
+                widget=self.preview_widgets[key]
+                if widget.cget('text')=='Preview hidden':
+                    worker=self.eyes if key!='face' else self.face
+                    reader='face' if key=='face' else 'eyes'
+                    waiting=worker is not None or (key!='eyes' and reader in self.camera_previews)
+                    widget.configure(text='Waiting for frames' if waiting else PREVIEW_LABELS[key]+' stopped')
+                self.view_bodies[key].grid()
+            else:
+                if not shown or key in self.photos:self.clear_image(key,self.preview_widgets[key],'Preview hidden')
+                self.view_bodies[key].grid_remove()
+        raw=visible['eye_camera'] or visible['face']
+        avatar=bool(visible['eyes'] and self.eyes)
+        self.view_deck.rowconfigure(1,weight=3 if raw else 0)
+        self.view_deck.rowconfigure(3,weight=2 if raw and avatar else 0,minsize=205 if avatar and not raw else 0)
+        self.view_deck.rowconfigure(4,weight=0 if raw else 1)
+        for widget in (self.view_heads['eyes'],self.view_bodies['eyes']):
+            if widget is self.view_bodies['eyes'] and not avatar:continue
+            widget.grid_configure(columnspan=1 if raw else 2,padx=(0,8 if raw else 0))
 
     def change_display(self,key):
-        self.clear_image(key,self.preview_widgets[key],PREVIEW_LABELS[key]+' stopped')
+        self.preview_layout()
         try:
             save_camera_data(self.preview_path,{k:var.get() for k,var in self.preview_enabled.items()})
         except OSError as error:
             self.status.set(f'Preview changed. Could not save the preference. {error}')
 
+    def reset_session_views(self,*,await_ready):
+        self.fold_pending=await_ready
+        self.session_views.clear()
+        self.preview_layout()
+
+    def fold_ready_views(self):
+        if not self.fold_pending:return
+        # With eyes enabled, a ready mouth or bridge cannot finish eye calibration.
+        packet=self.get_eye() if self.eyes else self.get_face()
+        if not packet or not packet.get('active',True) or time.perf_counter()-packet['timestamp']>.25:return
+        self.fold_pending=False
+        self.session_views.update(eye_camera=False,face=False)
+        self.preview_layout()
+
     def display_visible(self,key,widget):
-        return self.preview_enabled[key].get() and widget.winfo_viewable()
+        return self.enabled_view(key) and widget.winfo_viewable()
 
     def camera_view(self,parent,row,column,empty_text):
         frame=tk.Frame(parent,bg=PANEL,highlightbackground=LINE,highlightthickness=1)
@@ -224,66 +316,105 @@ class DesktopApp:
         return preview
 
     def eyes_page(self):
-        p=self.pages['Calibration'];self.title(p,'Eye calibration')
-        calibration = ('Fit calibration takes about 53 seconds, including squint, two quick blinks and widening.' if self.eye_config.get('bigscreen_bin')
-                       else 'Fit calibration takes about 59 seconds, including widening and deliberate crossing.')
-        ttk.Label(p,text='Disable native Beyond eye tracking first. '+calibration,style='Muted.TLabel').pack(anchor='w',pady=10)
-        if self.eye_config['cross_reference']!='existing' or self.eye_config['wide_reference']!='strict':
-            ttk.Label(p,text='Experimental calibration: crossing '+self.eye_config['cross_reference']+', widening '+self.eye_config['wide_reference'],style='Muted.TLabel').pack(anchor='w')
-        if self.eye_config.get('bigscreen_bin'):
+        page=self.pages['Calibration']
+        ttk.Label(page,text='Eye calibration',style='Title.TLabel').pack(anchor='w',pady=(0,12))
+        style=ttk.Style(page)
+        style.configure('Fit.TCheckbutton',background=PANEL)
+        style.map('Fit.TCheckbutton',background=[('active',PANEL)])
+        def section(title,description,action,callback,icon):
+            card=ttk.Frame(page,style='Panelboth.TFrame',padding=(16,13))
+            card.pack(fill='x',pady=(0,10))
+            card.columnconfigure(0,weight=1)
+            ttk.Label(card,text=title,style='Card.TLabel').grid(row=0,column=0,sticky='w')
+            ttk.Label(card,text=description,style='CardNote.TLabel',wraplength=435).grid(row=1,column=0,sticky='w',pady=(3,0))
+            ttk.Button(card,text=action,image=self.icons[icon],compound='left',command=callback).grid(
+                row=0,column=1,rowspan=2,sticky='e',padx=(12,0))
+            ttk.Separator(card).grid(row=2,column=0,columnspan=2,sticky='ew',pady=10)
+            return card
+        def message(parent,row,var,color):
+            label=ttk.Label(parent,textvariable=var,style='CardNote.TLabel',foreground=color,wraplength=660)
+            def update(*_):
+                if var.get():
+                    if not label.grid_info():label.grid(row=row,column=0,columnspan=2,sticky='w',pady=(5,0))
+                elif label.grid_info():label.grid_remove()
+            var.trace_add('write',update)
+            update()
+        big=bool(self.eye_config.get('bigscreen_bin'))
+        fit=section('Headset fit',f'Align tracking after re-seating the headset. Allow about {53 if big else 59} seconds.',
+                    'Repeat calibration',self.recalibrate,'Tracking')
+        ttk.Label(fit,text='Turn off native Beyond eye tracking before calibrating.',style='CardNote.TLabel').grid(
+            row=3,column=0,columnspan=2,sticky='w')
+        if big:
             self.reuse_fit=tk.BooleanVar(value=self.eye_config['reuse_fit'])
-            ttk.Checkbutton(p,text='Use last fit when starting tracking',variable=self.reuse_fit,
-                            command=self.change_fit_preference).pack(anchor='w')
-            self.fit_note=tk.StringVar(value='A completed calibration saves the fit. Repeat it if gaze feels off after re-seating the headset.')
-            ttk.Label(p,textvariable=self.fit_note,style='Muted.TLabel').pack(anchor='w',pady=(3,0))
-        ttk.Button(p,text='Repeat eye calibration',command=self.recalibrate).pack(anchor='w',pady=10)
-        if self.eye_config.get('bigscreen_bin'):
-            ttk.Button(p,text='Tune eye gestures',command=self.auto_tune_ranges).pack(anchor='w',pady=4)
-            self.lid_check_text=tk.StringVar()
-            ttk.Label(p,textvariable=self.lid_check_text,style='Muted.TLabel').pack(anchor='w')
-            profiles = ttk.Frame(p);profiles.pack(anchor='w',pady=6)
-            ttk.Label(profiles,text='Eye range profile').pack(side='left')
-            self.eye_range_profile = tk.StringVar(value='Current settings')
-            self.eye_profile_picker = ttk.Combobox(profiles,textvariable=self.eye_range_profile,
-                                                   state='readonly',width=25)
-            self.eye_profile_picker.pack(side='left',padx=8)
+            ttk.Checkbutton(fit,text='Use last fit at startup',style='Fit.TCheckbutton',variable=self.reuse_fit,
+                            command=self.change_fit_preference).grid(row=4,column=0,columnspan=2,sticky='w',pady=(5,0))
+            self.fit_note=tk.StringVar()
+            message(fit,5,self.fit_note,MUTED)
+        if self.eye_config['cross_reference']!='existing' or self.eye_config['wide_reference']!='strict':
+            ttk.Label(fit,text=f"Experimental references: {self.eye_config['cross_reference']} crossing, {self.eye_config['wide_reference']} widening.",
+                      style='CardNote.TLabel').grid(row=6,column=0,columnspan=2,sticky='w')
+        message(fit,7,self.eye_instruction,CYAN)
+        if big:
+            gestures=section('Eye gestures','Measure your expression ranges and save them as a dated profile.',
+                             'Tune eye gestures',self.auto_tune_ranges,'Calibration')
+            profiles=ttk.Frame(gestures,style='Card.TFrame')
+            profiles.grid(row=3,column=0,sticky='w')
+            ttk.Label(profiles,text='Active profile',style='CardNote.TLabel').pack(side='left',padx=(0,8))
+            self.eye_range_profile=tk.StringVar(value='Current settings')
+            self.eye_profile_picker=ttk.Combobox(profiles,textvariable=self.eye_range_profile,state='readonly',width=21)
+            self.eye_profile_picker.pack(side='left')
             self.eye_profile_picker.bind('<<ComboboxSelected>>',self.select_eye_profile)
             self.refresh_eye_profiles()
             self.show_active_eye_profile()
-        ttk.Button(p,text='Manual eye ranges and smoothing',command=self.eye_controls).pack(anchor='w',pady=4)
-        ttk.Label(p,textvariable=self.eye_instruction,foreground=CYAN,wraplength=950).pack(anchor='w',pady=22)
+            self.lid_check_text=tk.StringVar()
+            message(fit,8,self.lid_check_text,MUTED)
+            ttk.Button(gestures,text='Ranges and smoothing',command=self.eye_controls).grid(row=3,column=1,sticky='e')
+        else:
+            ttk.Button(page,text='Eye ranges and smoothing',command=self.eye_controls).pack(anchor='w')
+
 
     def face_camera_controls(self,parent):
-        row=ttk.Frame(parent);row.pack(anchor='w',pady=(8,4))
-        ttk.Label(row,text='Camera / COM port').pack(side='left')
-        self.face_camera_picker=ttk.Combobox(row,textvariable=self.serial,width=14,postcommand=self.refresh_face_ports)
-        self.face_camera_picker.pack(side='left',padx=(8,0))
-        for event in ('<<ComboboxSelected>>','<Return>','<FocusOut>'):
-            self.face_camera_picker.bind(event,self.save_face_source)
         t=self.face_profile['camera_transform']
         self.brightness=tk.DoubleVar(value=t['Gamma'])
         self.rotation=tk.DoubleVar(value=round(math.degrees(t['RotationRadians']),5))
         self.hflip=tk.BooleanVar(value=t['UseHorizontalFlip'])
         self.vflip=tk.BooleanVar(value=t['UseVerticalFlip'])
-        row=ttk.Frame(parent);row.pack(anchor='w',pady=4)
-        self.face_transform_widgets=[]
-        for label,var,low,high,step in (
-            ('Brightness',self.brightness,.1,5,.05),('Rotation (°)',self.rotation,-360,360,1),
-        ):
-            ttk.Label(row,text=label).pack(side='left')
-            field=ttk.Spinbox(row,from_=low,to=high,increment=step,textvariable=var,width=6)
-            field.pack(side='left',padx=(6,12))
+        row=ttk.Frame(parent);row.pack(fill='x')
+        row.columnconfigure(1,weight=1)
+        # Two short rows stay readable at the smallest supported window size.
+        ttk.Label(row,text='Mouth camera',style='PanelHeading.TLabel').grid(row=0,column=0,sticky='w',pady=(0,4))
+        toolbar=ttk.Frame(row);toolbar.grid(row=1,column=0,columnspan=2,sticky='ew')
+        toolbar.columnconfigure(1,weight=1,minsize=100)
+        toolbar.columnconfigure(8,weight=8)
+        ttk.Label(toolbar,text='Brightness',style='Muted.TLabel').grid(row=0,column=0,sticky='w',padx=(0,7))
+        self.brightness_dirty=False
+        self.brightness_slider=BrightnessScale(toolbar,self.brightness,self.save_brightness)
+        self.brightness_slider.grid(row=0,column=1,sticky='ew')
+        self.brightness_text=tk.StringVar(value=f'{self.brightness.get():.2f}')
+        ttk.Label(toolbar,textvariable=self.brightness_text,style='Value.TLabel',width=5).grid(row=0,column=2,padx=(5,12))
+        ttk.Label(toolbar,text='Rotation (°)',style='Muted.TLabel').grid(row=0,column=3)
+        rotation=ttk.Combobox(toolbar,values=(0,90,180,270),textvariable=self.rotation,width=5)
+        rotation.grid(row=0,column=4,padx=(6,12))
+        self.face_transform_widgets=[self.brightness_slider,rotation]
+        for col,label,icon,var in [(5,'Flip horizontal','flip-h',self.hflip),(6,'Flip vertical','flip-v',self.vflip)]:
+            field=ttk.Checkbutton(toolbar,text=label,image=self.icons[icon],compound='left',variable=var,style='Option.Toolbutton')
+            field.grid(row=0,column=col,padx=(0,6))
             self.face_transform_widgets.append(field)
-        row=ttk.Frame(parent);row.pack(anchor='w',pady=4)
-        for label,var in [('Flip horizontally',self.hflip),('Flip vertically',self.vflip)]:
-            field=ttk.Checkbutton(row,text=label,variable=var)
-            field.pack(side='left',padx=(0,12))
-            self.face_transform_widgets.append(field)
-        framing=ttk.Button(row,text='Adjust framing…',command=self.open_framing)
-        framing.pack(side='left')
-        self.face_transform_widgets.append(framing)
-        for var in (self.brightness,self.rotation,self.hflip,self.vflip):
+        framing=ttk.Button(toolbar,text='Adjust framing',image=self.icons['framing'],compound='left',command=self.open_framing)
+        framing.grid(row=0,column=7,padx=(3,0));self.face_transform_widgets.append(framing)
+        self.brightness.trace_add('write',self.preview_brightness)
+        for var in (self.rotation,self.hflip,self.vflip):
             var.trace_add('write',self.apply_face_transform)
+
+    def preview_brightness(self,*_):
+        self.brightness_text.set(f'{self.brightness.get():.2f}')
+        self.apply_face_transform(persist=False)
+
+    def save_brightness(self):
+        if self.brightness_dirty:
+            try:self.save_profile(self.face_profile)
+            except (OSError,ValueError) as error:self.status.set(str(error))
+            else:self.brightness_dirty=False
 
     def open_framing(self):
         if self.mouth_training.capture_started is not None:
@@ -311,7 +442,7 @@ class DesktopApp:
         ttk.Label(p,textvariable=self.face_model_title,style='Muted.TLabel').pack(anchor='w',pady=(0,6))
         self.use_personal_face=tk.BooleanVar(value=self.face_profile['model']!='faceModel.onnx')
         row=ttk.Frame(p);row.pack(fill='x',pady=(4,0))
-        ttk.Button(row,text='Capture and train',command=self.start_mouth_training).pack(side='left')
+        ttk.Button(row,text='Capture and train',image=self.icons['play'],compound='left',style='Accent.TButton',command=self.start_mouth_training).pack(side='left')
         ttk.Button(row,text='Train from saved capture…',command=self.train_saved_mouth).pack(side='left',padx=8)
         ttk.Button(row,text='Cancel training',command=self.cancel_mouth_training).pack(side='left')
         ttk.Checkbutton(row,text='Use personal model',variable=self.use_personal_face,
@@ -322,7 +453,7 @@ class DesktopApp:
                                             self.select_personal_face_model,self.mouth_training_status.set,
                                             self.speak_mouth_prompt)
         ttk.Separator(p).pack(fill='x',pady=(8,14))
-        ttk.Button(p,text='Mouth ranges and smoothing…',command=self.show_mouth_controls).pack(anchor='w')
+        ttk.Button(p,text='Mouth ranges and smoothing…',image=self.icons['Calibration'],compound='left',command=self.show_mouth_controls).pack(anchor='w')
 
     def show_mouth_controls(self):
         if self.mouth_controls is not None:
@@ -338,8 +469,11 @@ class DesktopApp:
         window.protocol('WM_DELETE_WINDOW',window.withdraw)
         window.bind('<Escape>',lambda _event:window.withdraw())
         outer=ttk.Frame(window,padding=18);outer.pack(fill='both',expand=True)
-        self.title(outer,'Mouth controls','Smoothing applies to all mouth expressions.')
-        body=ttk.Frame(outer);body.pack(fill='both',expand=True)
+        from .live_scale import RangeBar
+        self.title(outer,'Mouth controls')
+        tabs=ttk.Notebook(outer);tabs.pack(fill='both',expand=True)
+        body=ttk.Frame(tabs,padding=12);filters=ttk.Frame(tabs,padding=12)
+        tabs.add(body,text='Range');tabs.add(filters,text='Mouth smoothing')
         left=ttk.Frame(body);left.pack(side='left',fill='y',padx=(0,18))
         self.show_advanced_mouth=tk.BooleanVar(value=False)
         ttk.Checkbutton(left,text='Advanced expressions',variable=self.show_advanced_mouth,
@@ -361,20 +495,21 @@ class DesktopApp:
         right=ttk.Frame(body);right.pack(side='left',fill='both',expand=True)
         self.face_heading=ttk.Label(right,font=('Segoe UI',12,'bold'));self.face_heading.pack(anchor='w',pady=(0,8))
         sliders=ttk.LabelFrame(right,text='Range',padding=10);sliders.pack(fill='x')
-        self.face_sliders={}
-        for key,label,low,high in (
-            ('Lower','Input at rest',0.,1.), ('Upper','Input at full pose',0.,1.),
-            ('Min','Avatar at rest',0.,1.), ('Max','Avatar at full pose',0.,1.),
-        ):
-            variable, slider = self.mouth_slider(sliders,label,low,high,0.)
-            self.face_fields[key]=variable
-            self.face_sliders[key]=slider
+        self.face_fields={k:tk.DoubleVar(window) for k in ('Lower','Upper','Min','Max')}
+        self.face_input=RangeBar(sliders,self.face_fields['Lower'],self.face_fields['Upper'],self.apply_mouth_controls,self.save_mouth_controls)
+        self.face_input.pack(fill='x')
+        self.face_output=RangeBar(sliders,self.face_fields['Min'],self.face_fields['Max'],self.apply_mouth_controls,self.save_mouth_controls)
+        self.face_output.limits(0,1,labels=('Avatar at rest','Avatar at full pose'))
+        def toggle_output_limits():
+            if self.face_output.winfo_manager():self.face_output.pack_forget()
+            else:self.face_output.pack(fill='x')
+        ttk.Checkbutton(sliders,text='Adjust avatar output limits',command=toggle_output_limits).pack(anchor='w')
         row=ttk.Frame(right);row.pack(fill='x',pady=7)
         ttk.Button(row,text='Set min from live',command=lambda:self.capture_face('Lower')).pack(side='left')
         ttk.Button(row,text='Set max from live',command=lambda:self.capture_face('Upper')).pack(side='left',padx=8)
         f=self.face_profile['filter']
         self.face_filter=tk.BooleanVar(value=f['enabled'])
-        smoothing=ttk.LabelFrame(right,text='Smoothing',padding=10);smoothing.pack(fill='x')
+        smoothing=ttk.LabelFrame(filters,text='All mouth expressions',padding=10);smoothing.pack(fill='x')
         row=ttk.Frame(smoothing);row.pack(fill='x')
         ttk.Checkbutton(row,text='Smooth mouth movement',variable=self.face_filter,command=self.save_mouth_controls).pack(side='left')
         self.face_cutoff,_=self.mouth_slider(smoothing,'Min cutoff (Hz)',.01,max(20.,f['min_cutoff']),f['min_cutoff'])
@@ -406,9 +541,8 @@ class DesktopApp:
         value=tk.DoubleVar(value=initial)
         display=tk.StringVar(value=f'{initial:.3f}')
         value.trace_add('write',lambda *_:display.set(f'{value.get():.3f}'))
-        slider=ttk.Scale(row,variable=value,from_=low,to=high,command=lambda _value:self.apply_mouth_controls())
-        slider.bind('<ButtonRelease-1>',self.save_mouth_controls)
-        slider.bind('<KeyRelease>',self.save_mouth_controls)
+        slider=BrightnessScale(row,value,self.save_mouth_controls,low=low,high=high)
+        value.trace_add('write',lambda *_:self.apply_mouth_controls())
         slider.pack(side='left',fill='x',expand=True,padx=(0,10))
         ttk.Label(row,textvariable=display,width=8).pack(side='left')
         return value,slider
@@ -503,7 +637,7 @@ class DesktopApp:
                 self.use_face.set(bool(address))
                 self.update_preview('face')
 
-    def apply_face_transform(self,*_):
+    def apply_face_transform(self,*_,persist=True):
         if self.mouth_training.capture_started is not None:
             return
         try:
@@ -518,7 +652,9 @@ class DesktopApp:
         transform.update(Gamma=brightness,RotationRadians=math.radians(rotation),
                          UseHorizontalFlip=self.hflip.get(),UseVerticalFlip=self.vflip.get())
         if transform!=self.face_profile['camera_transform']:
-            try:self.save_profile(profile)
+            try:
+                self.save_profile(profile,persist=persist)
+                self.brightness_dirty=not persist
             except (OSError,ValueError) as error:self.status.set(str(error))
 
     def select_mouth_channel(self,_event=None):
@@ -532,10 +668,10 @@ class DesktopApp:
         self.face_heading.configure(text=self.face_tree.item(name,'text'))
         self.loading_mouth_controls=True
         try:
-            for key,value in self.face_profile['calibration'][name].items():
-                if key in ('Lower','Upper'):
-                    self.face_sliders[key].configure(from_=min(0.,value),to=max(1.,value))
-                self.face_fields[key].set(value)
+            c=self.face_profile['calibration'][name]
+            for key in self.face_fields:self.face_fields[key].set(c[key])
+            self.face_input.limits(min(0.,c['Lower']),max(1.,c['Upper']))
+            self.face_input.set_live(None);self.face_output.set_live(None);self.face_output.draw()
         finally:
             self.loading_mouth_controls=False
 
@@ -558,8 +694,11 @@ class DesktopApp:
             self.mouth_calibration_status.set('Start mouth tracking before capturing a range endpoint.')
             return
         value = packet['filtered'][self.face_expression.get()]
-        self.face_sliders[key].configure(from_=min(0.,value),to=max(1.,value))
-        self.face_fields[key].set(value)
+        other=self.face_fields['Upper' if key=='Lower' else 'Lower'].get()
+        if (key=='Lower' and value>=other) or (key=='Upper' and value<=other):
+            self.mouth_calibration_status.set('Rest must be below full pose.');return
+        self.face_input.limits(min(self.face_input.low,value),max(self.face_input.high,value))
+        self.face_fields[key].set(value);self.face_input.draw()
         self.save_mouth_controls()
 
     def local_face_model(self, name, fallback):
@@ -670,9 +809,9 @@ class DesktopApp:
         if visible:
             subject=visible[0][0]+' eye camera looks' if len(visible)==1 else 'Both eye cameras look'
             self.quality_text.configure(text=subject+' hazy. Check the headset fit and camera window'+('s.' if len(visible)>1 else '.'))
-            self.quality_notice.grid()
+            self.quality_notice.pack(before=self.view_deck,fill='x',pady=(0,5))
         else:
-            self.quality_notice.grid_remove()
+            self.quality_notice.pack_forget()
 
     def refresh_eye_camera(self):
         if self.eyes or self.face or self.closing:
@@ -779,7 +918,7 @@ class DesktopApp:
         if worker.error or slot is None:
             message = str(worker.error) if worker.error else 'Waiting for frames'
             state.set(f'{label} unavailable' if worker.error else f'{label} waiting')
-            if self.preview_enabled[key].get() and (key in self.photos or widget.cget('text') != message):
+            if self.enabled_view(key) and (key in self.photos or widget.cget('text') != message):
                 self.clear_image(key,widget,message)
             return None
         state.set('Eye preview' if kind=='eyes' else 'Mouth preview')
@@ -815,7 +954,6 @@ class DesktopApp:
                 except OSError as error:warnings.append(f'Could not start diagnostics. {error}')
             if self.use_eyes.get() and self.eyes is None:
                 self.dismissed_warnings.clear()
-                self.performance['eyes']=(time.perf_counter(),0,0.)
                 if self.speech is None:
                     try:self.speech=Speech(True)
                     except (OSError,RuntimeError) as error:warnings.append(f'Voice guidance unavailable. {error}')
@@ -826,7 +964,6 @@ class DesktopApp:
                     self.fit_note.set('Starting eye tracking…')
                 self.eyes.start();self.last_prompt=None
             if self.use_face.get() and self.face is None:
-                self.performance['face']=(time.perf_counter(),0,0.)
                 self.prepare_preview('face',retry=True)
                 _,self.face=self.camera_previews.pop('face')
                 self.face.profile=self.face_profile
@@ -834,7 +971,9 @@ class DesktopApp:
             if self.eyes or self.face:
                 self.eyes_toggle.configure(state='disabled');self.face_toggle.configure(state='disabled')
                 if self.face:self.face_camera_picker.configure(state='disabled')
-                if starting_session:self.auto_output_pending=True
+                if starting_session:
+                    self.auto_output_pending=True
+                    self.reset_session_views(await_ready=True)
                 message=('Checking the saved eye fit.' if self.eye_config.get('reuse_fit') else
                          'Follow the eye calibration prompts.') if self.eyes else 'Waiting for the mouth camera.'
                 self.status.set(' '.join([message,*warnings]))
@@ -878,11 +1017,12 @@ class DesktopApp:
             try:self.speech.close();self.speech=None
             except Exception as error:errors.append(str(error))
         if not self.eyes and not self.face:
+            self.reset_session_views(await_ready=False)
             self.eyes_toggle.configure(state='normal');self.face_toggle.configure(state='normal')
         if had_workers:
             try:self.diagnostics.finish(*self.settings.snapshot())
             except OSError as error:errors.append('Control diagnostics: '+str(error))
-        self.status.set(' '.join(errors) if errors else 'Tracking stopped. Camera workers released.')
+        self.status.set(' '.join(errors) if errors else 'Tracking stopped.')
         return errors
 
     def change_fit_preference(self):
@@ -900,6 +1040,7 @@ class DesktopApp:
         if self.eyes:
             self.lid_tune_start_ranges = None
             self.eyes.reset_event.set();self.last_prompt=None
+            self.reset_session_views(await_ready=True)
         else:self.status.set('Start eye tracking first.')
 
     def auto_tune_ranges(self):
@@ -1026,7 +1167,7 @@ class DesktopApp:
             return
         self.output=output
         self.bridge_toggle.configure(state='disabled')
-        self.status.set('Tracking live. Starting avatar output.')
+        self.status.set('')
 
     def stop_output(self):
         self.auto_output_pending=False
@@ -1057,7 +1198,7 @@ class DesktopApp:
         with face.lock:return None if face.stalled else face.latest
 
     def clear_image(self,key,widget,text):
-        widget.configure(image='',text=text if self.preview_enabled[key].get() else 'Preview hidden')
+        widget.configure(image='',text=text if self.enabled_view(key) else 'Preview hidden')
         self.preview_frames.pop(key,None)
         self.photos.pop(key,None)
 
@@ -1079,13 +1220,14 @@ class DesktopApp:
 
     def poll(self):
         if self.closing:return
+        self.fold_ready_views()
         for key in tuple(self.photos):
             widget=self.preview_widgets[key]
             if not self.display_visible(key,widget):
                 self.clear_image(key,widget,'')
         warnings=()
         if self.eyes:
-            self.eye_state.set('Eye camera error' if self.eyes.error else f"Eyes {self.fps('eyes',self.eyes.stats['processed']):.0f} FPS")
+            self.eye_state.set('Eye camera error' if self.eyes.error else 'Eyes tracking')
             if self.eyes.error:self.status.set('Eye tracking: '+self.eyes.error)
             if self.eye_config.get('bigscreen_bin'):
                 note=self.eyes.fit_message or 'Calibrating the current fit.'
@@ -1148,11 +1290,13 @@ class DesktopApp:
                 if 'face' in self.preview_frames:
                     self.clear_image('face',self.face_preview,'Waiting for mouth camera frames')
             else:
-                self.face_state.set('Mouth camera error' if self.face.error else f"Mouth {self.fps('face',self.face.stats['processed']):.0f} FPS")
+                self.face_state.set('Mouth camera error' if self.face.error else 'Mouth tracking')
             if self.face.error:self.status.set('Face tracking: '+self.face.error)
         elif 'face' not in self.camera_previews:self.face_state.set('Mouth stopped')
         if face:self.show_image('face',self.face_preview,face['preview'])
         if self.mouth_controls and self.mouth_controls.winfo_viewable():
+            for bar,signal in ((self.face_input,'filtered'),(self.face_output,'output')):
+                if bar.winfo_viewable():bar.set_live(face[signal][self.face_expression.get()] if face else None)
             for name in self.face_tree.get_children():
                 values=(f"{face['filtered'][name]:.3f}",f"{face['output'][name]:.3f}") if face else ('--','--')
                 self.face_tree.item(name,values=values)
@@ -1161,11 +1305,11 @@ class DesktopApp:
         self.camera_picker.configure(state='disabled' if tracking else 'readonly')
         self.refresh_camera_button.state(['disabled' if tracking else '!disabled'])
         self.track_button.configure(text='Stop tracking' if tracking else 'Start tracking',
-                                    style='TButton' if tracking else 'Accent.TButton')
+                                    style='TButton' if tracking else 'Accent.TButton',image=self.icons['stop' if tracking else 'play'])
         if self.output and not self.output.error:
             self.output_state.set(self.output.headline)
             self.output_detail.set(self.output.bridge_status)
-            self.output_button.configure(text='Pause output',state='normal')
+            self.output_button.configure(text='Pause output',state='normal',image=self.icons['pause'])
         else:
             error=self.output.error if self.output else None
             if error:
@@ -1175,20 +1319,46 @@ class DesktopApp:
             else:
                 self.output_state.set('Output paused' if tracking else 'Output stopped')
             self.output_detail.set(error or '')
-            self.output_button.configure(text='Retry output' if error else 'Resume output',
+            self.output_button.configure(text='Retry output' if error else 'Resume output',image=self.icons['refresh' if error else 'play'],
                                          state='normal' if tracking and self.output_ready() else 'disabled')
             if error:self.status.set(error)
+        self.refresh_session_header(tracking)
         self.root.after(66,self.poll)
 
-    def fps(self,name,count):
-        previous,old_count,value=self.performance[name];now=time.perf_counter()
-        if now-previous>=1:
-            value=max(0,count-old_count)/(now-previous);self.performance[name]=(now,count,value)
-        return value
+    def refresh_session_header(self,tracking):
+        eye=self.eye_state.get();mouth=self.face_state.get()
+        calibrating=bool(self.eyes and not self.eyes.error and
+                         (not self.eyes.calibrated or self.eyes.reset_event.is_set()))
+        title='Fit calibration' if calibrating else 'Tracking' if tracking else 'Camera check'
+        if self.eyes and self.eyes.error:note='Eye camera unavailable'
+        elif self.face and (self.face.error or self.face.stalled):note=mouth
+        elif tracking:note='Follow the fit prompts' if calibrating else self.output_state.get()
+        elif self.use_eyes.get() and not self.eye_device:note='Select an eye camera'
+        elif 'unavailable' in eye or 'waiting' in eye:note=eye
+        elif 'unavailable' in mouth or 'waiting' in mouth:note=mouth
+        elif self.camera_previews:note='Cameras ready'
+        else:note='Cameras stopped'
+        if title!=self.session_title.get():self.session_title.set(title)
+        if note!=self.session_note.get():
+            self.session_note.set(note)
+            hold=calibrating or any(word in note.lower() for word in ('unavailable','paused','error','waiting','stalled'))
+            icon='status-hold' if hold else 'status-ready' if tracking or self.camera_previews else 'status-idle'
+            self.session_marker.configure(image=self.icons[icon])
+        show_output=bool(tracking and (self.output or not self.auto_output_pending))
+        if show_output!=self.output_button_visible:
+            self.output_button_visible=show_output
+            if show_output:self.output_button.pack(side='right',padx=(0,8))
+            else:self.output_button.pack_forget()
+        prompt=self.eye_instruction.get()
+        if prompt and not self.prompt_label.winfo_manager():
+            self.prompt_label.pack(before=self.view_deck,fill='x',pady=(0,6))
+        elif not prompt and self.prompt_label.winfo_manager():self.prompt_label.pack_forget()
+
 
     def close(self):
         if self.closing:return
         self.closing=True
+        self.save_brightness()
         try:
             if self.framing and self.framing.window.winfo_exists():
                 self.framing.close()

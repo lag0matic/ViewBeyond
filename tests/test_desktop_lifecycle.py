@@ -6,7 +6,7 @@ from viewbeyond.desktop_app import DesktopApp
 
 class DesktopLifecycleTests(unittest.TestCase):
     def test_optional_audio_and_diagnostics_do_not_block_eye_start(self):
-        app=DesktopApp.__new__(DesktopApp)
+        app=DesktopApp.__new__(DesktopApp);app.session_views={};app.preview_layout=Mock()
         app.eyes=app.face=app.speech=None
         app.camera_previews={}
         app.use_eyes=Mock()
@@ -32,7 +32,7 @@ class DesktopLifecycleTests(unittest.TestCase):
         self.assertIn('Voice guidance unavailable',app.status.set.call_args.args[0])
 
     def test_start_output_can_retry_a_failed_worker(self):
-        app=DesktopApp.__new__(DesktopApp)
+        app=DesktopApp.__new__(DesktopApp);app.session_views={};app.preview_layout=Mock()
         failed=Mock(error='Bridge failed',stats={})
         app.output=failed
         app.bridge_toggle=Mock()
@@ -51,7 +51,7 @@ class DesktopLifecycleTests(unittest.TestCase):
             self.assertIs(app.output,factory.return_value)
 
     def test_diagnostics_failure_does_not_keep_stopped_workers_attached(self):
-        app=DesktopApp.__new__(DesktopApp)
+        app=DesktopApp.__new__(DesktopApp);app.session_views={};app.preview_layout=Mock()
         app.camera_previews={}
         app.mouth_training=Mock(capture_started=None)
         eyes=Mock()
@@ -81,7 +81,7 @@ class DesktopLifecycleTests(unittest.TestCase):
         app.eyes_toggle.configure.assert_called_with(state='normal')
 
     def test_output_detaches_even_when_its_diagnostic_write_fails(self):
-        app=DesktopApp.__new__(DesktopApp)
+        app=DesktopApp.__new__(DesktopApp);app.session_views={};app.preview_layout=Mock()
         output=Mock(stats={})
         app.output=output
         app.bridge_toggle=Mock()

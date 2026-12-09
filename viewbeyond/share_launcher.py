@@ -33,6 +33,12 @@ def main():
             if driver is None:
                 return
         if args.check:
+            # Exercise the same package lookup as the mouth worker without opening a port.
+            from .face_capture import face_serial_ports
+            face_serial_ports()
+            from serial import Serial
+            mouth_port = Serial(port=None, baudrate=3000000, timeout=.1, write_timeout=.1)
+            mouth_port.close()
             from .eye_camera import cameras
             from .bigscreen_backend import BigscreenBackend
             from .expression_runtime import ExpressionRuntime

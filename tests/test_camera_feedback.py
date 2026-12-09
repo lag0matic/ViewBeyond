@@ -62,6 +62,7 @@ def test_dismissal_applies_only_to_current_eye_and_episode():
     app=DesktopApp.__new__(DesktopApp)
     app.dismissed_warnings=set()
     app.visible_warnings=()
+    app.view_deck=Mock()
     app.quality_text=Mock()
     app.quality_notice=Mock()
     app.show_camera_warnings((('Left',1),))

@@ -31,7 +31,11 @@ def test_display_choice_persists_without_restarting_tracking(tmp_path):
     app=DesktopApp.__new__(DesktopApp)
     app.preview_path=tmp_path/'data/desktop/previews.json'
     app.preview_enabled={key:Mock(get=Mock(return_value=key!='eye_camera')) for key in ('eyes','face','eye_camera')}
-    app.preview_widgets={'eye_camera':Mock()}
+    app.icons={"eye":"visible","eye-off":"hidden"};app.session_views={};app.eyes=Mock();app.face=None;app.source_rows={};app.avatar_idle=Mock()
+    keys=('eye_camera','eyes','face')
+    app.preview_widgets={k:Mock() for k in keys}
+    app.view_bodies={k:Mock() for k in keys};app.view_heads={k:Mock() for k in keys}
+    app.view_buttons={k:Mock() for k in keys};app.view_deck=Mock()
     keep=object()
     app.photos=dict(eye_camera=object(),face=keep)
     app.preview_frames=app.photos.copy()

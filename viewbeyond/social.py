@@ -25,6 +25,7 @@ class SocialOutputs:
         self.controls=ControlFilters(settings_store)
         self.tau,self.speed=gaze_tau,maximum_speed
         self.normal,self.cross=normal_vergence,cross_vergence
+        self.squint_bias=0.;self.squint_since=None
         self.time=None;self.common=None;self.cross_since=None;self.cross_active=False;self.cross_amount=0.
         self.last_vergence_time=None
         self.brow_values={'brow_raise':None,'brow_lower':None}
@@ -33,6 +34,37 @@ class SocialOutputs:
                       'last_full_closure':None,'blink_until':0.,'wide':0.} for e in ['left','right']}
         self.pupils={e:{'start':None,'reference':None,'samples':[],'recent':deque(maxlen=5),'value':.5,
                         'last_observed':None} for e in ['left','right']}
+
+    def set_squint_fit(self, refs):
+        """Use the two validated halfway holds from this wearing only."""
+        self.squint_bias=0.
+        self.squint_since=None
+        if not all(refs.get(e) for e in ('left','right')):return
+        l,r=(refs[e]['squint'] for e in ('left','right'))
+        if math.isfinite(l) and math.isfinite(r) and abs(l-r)<=.45:
+            self.squint_bias=max(-.15,min(.15,l-r))
+
+    def balance_partial_lids(self,eyes,tracking,t,dt):
+        # This is an output correction. Never feed it into closure detection,
+        # filter histories, wink isolation, or user calibration measurements.
+        if not self.squint_bias:return
+        l,r=(tracking['eyes'][e]['fully_closed_score'] for e in ('left','right'))
+        left,right=eyes['left'],eyes['right']
+        active=(all(tracking['eyes'][e].get('continuous_lid') and not self.lids[e]['closed']
+                    and (self.lids[e]['last_full_closure'] is None or t-self.lids[e]['last_full_closure']>.2)
+                    for e in ('left','right')) and min(l,r)>.14 and max(l,r)<.94
+                and abs(l-r)<.45 and min(left['opening'],right['opening'])>.08
+                and (l-r)*self.squint_bias>0.)
+        if not active or dt>=.1:self.squint_since=None
+        if not active:return
+        if self.squint_since is None:self.squint_since=t
+        weight=min(1.,max(0.,(t-self.squint_since-.16)/.16),
+                   (min(l,r)-.14)/.10,(.94-max(l,r))/.09,(.45-abs(l-r))/.15)
+        for key,sign in (('opening',-1.),('squint',1.)):
+            gap=(left[key]-right[key])*sign
+            if gap*self.squint_bias>0:
+                shift=math.copysign(min(abs(gap)*.5,abs(self.squint_bias)*.5),gap)*weight*sign
+                left[key]-=shift;right[key]+=shift
 
     def update_convergence(self, measured, timestamp, dt):
         span = self.cross - self.normal
@@ -212,6 +244,7 @@ class SocialOutputs:
                        'wide':lid['wide'],
                        'squint':partial_output*(1-compensation) if not lid['closed'] else 0.,
                        'pupil':p['value'],'pupil_source':('relative_bigscreen' if stock_pupil is not None else 'relative_geometry') if p['reference'] is not None else 'startup_neutral'}
+        self.balance_partial_lids(eyes,tracking,t,dt)
         # Keep occasional per-eye measurement errors from producing a large
         # cosmetic size mismatch. Raw measurements remain available upstream.
         pupil_mean=(eyes['left']['pupil']+eyes['right']['pupil'])/2

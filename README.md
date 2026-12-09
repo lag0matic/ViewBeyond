@@ -30,7 +30,7 @@ Get-FileHash data/face/profile/faceModel.onnx -Algorithm SHA256
 .\.venv\Scripts\python.exe -m viewbeyond.desktop_app
 ```
 
-On launch, **Tracking** previews the selected cameras so you can check the headset fit and mouth framing. Clear **Eyes** for mouth-only use. Select your mouth camera or COM port under **Mouth camera settings** and enable **Mouth**. Click **Start tracking** when you're ready for calibration and avatar output. **Stop tracking** releases the cameras. To hide a view while tracking, clear **Show feed** beside either camera or **Show preview** beside the drawn eyes. ViewBeyond remembers the three choices. Minimizing the window also pauses preview drawing. Avatar output and calibration continue.
+On launch, **Tracking** previews the selected cameras so you can check the headset fit and mouth framing. Clear **Eyes** for mouth-only use. Select your mouth camera or COM port under **Mouth camera settings** and enable **Mouth**. Click **Start tracking** when you're ready for calibration and avatar output. **Stop tracking** releases the cameras. The left rail holds the device switches. **Show** and **Hide** beside each preview control drawing independently. Raw feeds fold away after the first calibrated tracking update. You can show either again during the session. Avatar eyes and your saved setup choices are unchanged. Minimizing the window also pauses preview drawing.
 
 The eye camera picker remembers the Windows device even if its number changes. If it is missing, reconnect it and click **Refresh**, or choose its replacement. During Bigscreen calibration, look straight ahead with both eyes open. If ViewBeyond misses the center reference, it holds that step and resumes the routine when it has a usable reference.
 
